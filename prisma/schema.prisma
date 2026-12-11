@@ -1,0 +1,278 @@
+// Esquema de Mercado Trabajo (Prisma 7 + Postgres en Supabase).
+// Después de cambiarlo: `npm run db:migrate -- --name <cambio>` (genera el cliente también).
+// IMPORTANTE: cada tabla nueva necesita `ENABLE ROW LEVEL SECURITY` en su migración (ver CLAUDE.md).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- Auth.js (@auth/prisma-adapter) ----------
+// Sesión JWT: no hacen falta las tablas Session ni VerificationToken.
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  notifyEmail   Boolean   @default(true) // avisos por email (reseñas, pedidos, verificación)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts    Account[]
+  profile     Profile?
+  reviews     Review[]
+  favorites   Favorite[]
+  events      ProfileEvent[]
+  reports     Report[]
+  jobRequests JobRequest[]
+}
+
+model Account {
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([provider, providerAccountId])
+  @@index([userId])
+}
+
+// ---------- Perfil del profesional ----------
+
+enum VerificationStatus {
+  NONE // nunca la pidió
+  PENDING // pidió verificación, la revisa un admin
+  APPROVED // "Certificado verificado"
+  REJECTED
+}
+
+model Profile {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  name        String
+  phone       String // formato "+54 9 <área> <número>" (ver src/lib/phone.ts)
+  trades      String[] @default([]) // ids de TRADES (1 a 3); el primero es el principal
+  description String
+
+  // Ubicación base (snapshot de Georef, validada con resolveUbicacion) y radio de trabajo
+  provinciaId     String
+  provinciaNombre String
+  localidadId     String
+  localidadNombre String
+  departamento    String
+  lat             Float
+  lon             Float
+  coverageKm      Int    @default(15)
+
+  // Datos del servicio
+  experienceYears Int?
+  urgent24h       Boolean  @default(false)
+  schedule        String   @default("") // texto libre: "Lun a Sáb de 8 a 18"
+  visitFee        Int? // en pesos; null = no informa, 0 = visita sin cargo
+  paymentMethods  String[] @default([]) // ids de PAYMENT_METHODS
+
+  // Verificación (la otorga un admin) y destacados
+  verificationStatus VerificationStatus @default(NONE)
+  verificationNote   String             @default("") // motivo del rechazo
+  featuredUntil      DateTime? // perfil destacado hasta esta fecha
+
+  // Desnormalizado: se recalcula en la misma transacción que la reseña
+  ratingAvg   Float @default(0)
+  ratingCount Int   @default(0)
+  ratingScore Float @default(0) // promedio bayesiano para ordenar (ver src/lib/ranking.ts)
+
+  refsConsent Boolean @default(false) // confirmó tener el consentimiento de sus referencias
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  media        ProfileMedia[]
+  references   Reference[]
+  reviews      Review[]
+  events       ProfileEvent[]
+  favorites    Favorite[]
+  jobResponses JobResponse[]
+  reports      Report[]
+
+  @@index([trades], type: Gin)
+  @@index([provinciaId, localidadId])
+  @@index([lat, lon])
+  @@index([ratingScore])
+  @@index([verificationStatus])
+}
+
+enum MediaType {
+  CERTIFICADO
+  OBRA
+}
+
+model ProfileMedia {
+  id          String    @id @default(cuid())
+  profileId   String
+  type        MediaType
+  url         String
+  storagePath String? // ruta en Supabase Storage (null para las imágenes del seed)
+  caption     String    @default("")
+  createdAt   DateTime  @default(now())
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+}
+
+model Reference {
+  id        String @id @default(cuid())
+  profileId String
+  name      String
+  phone     String
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+}
+
+// ---------- Reseñas ----------
+
+model Review {
+  id        String    @id @default(cuid())
+  profileId String
+  authorId  String
+  stars     Int // 1–5 (CHECK en la migración)
+  text      String // 5–1000 caracteres (CHECK en la migración)
+  photos    String[]  @default([]) // rutas en Supabase Storage (máx. 3)
+  contacted Boolean   @default(false) // el autor contactó al profesional desde la plataforma
+  reply     String? // respuesta del profesional
+  repliedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  profile Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  author  User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  reports Report[]
+
+  @@unique([profileId, authorId]) // una reseña por usuario por perfil
+  @@index([authorId])
+}
+
+// ---------- Interacción ----------
+
+enum EventType {
+  VIEW // vio el perfil
+  CONTACT // tocó "Contactar por WhatsApp"
+}
+
+model ProfileEvent {
+  id        String    @id @default(cuid())
+  profileId String
+  type      EventType
+  userId    String? // null si no tenía sesión
+  createdAt DateTime  @default(now())
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([profileId, type, createdAt])
+  @@index([userId, profileId, type])
+}
+
+model Favorite {
+  userId    String
+  profileId String
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@id([userId, profileId])
+  @@index([profileId])
+}
+
+enum ReportStatus {
+  OPEN
+  RESOLVED // se tomó acción (p. ej. se borró la reseña)
+  DISMISSED // se descartó
+}
+
+model Report {
+  id         String       @id @default(cuid())
+  reporterId String
+  reviewId   String?
+  profileId  String?
+  reason     String
+  details    String       @default("")
+  status     ReportStatus @default(OPEN)
+  createdAt  DateTime     @default(now())
+  resolvedAt DateTime?
+
+  reporter User     @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  review   Review?  @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  profile  Profile? @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([reporterId, reviewId])
+  @@index([status])
+}
+
+// ---------- Pedidos de presupuesto ----------
+
+enum JobStatus {
+  OPEN
+  CLOSED
+}
+
+model JobRequest {
+  id          String    @id @default(cuid())
+  authorId    String
+  trade       String
+  description String
+  photos      String[]  @default([]) // rutas en Supabase Storage (máx. 3)
+  status      JobStatus @default(OPEN)
+
+  provinciaId     String
+  provinciaNombre String
+  localidadId     String
+  localidadNombre String
+  departamento    String
+  lat             Float
+  lon             Float
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  author    User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  responses JobResponse[]
+
+  @@index([status, trade])
+  @@index([authorId])
+}
+
+model JobResponse {
+  id        String   @id @default(cuid())
+  requestId String
+  profileId String
+  message   String
+  createdAt DateTime @default(now())
+
+  request JobRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  profile Profile    @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([requestId, profileId])
+  @@index([profileId])
+}

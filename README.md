@@ -1,37 +1,147 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+<p align="center">
+  <img src="public/brand/logo-mark.png" alt="Mercado Trabajo" width="120" />
+</p>
 
-## Getting Started
+<h1 align="center">Mercado Trabajo</h1>
 
-First, run the development server:
+<p align="center">
+  Directorio de profesionales de oficios de Argentina: encontrá electricistas, plomeros, gasistas, pintores y más cerca tuyo,
+  con reseñas reales y contacto directo por WhatsApp.
+</p>
+
+---
+
+## ¿De qué se trata?
+
+Conseguir un buen plomero o electricista suele depender del boca a boca. **Mercado Trabajo** reúne en un solo lugar a los
+trabajadores de oficios (electricistas, plomeros, gasistas, técnicos de aire acondicionado, masajistas, albañiles, pintores y carpinteros)
+para que cualquier persona pueda **buscarlos por zona, comparar opiniones y contactarlos al instante**.
+
+El proyecto está pensado para sumarse al ecosistema de Mercado Libre, por eso sigue su estilo visual, en tonos violeta.
+
+### Para quien busca un profesional
+
+- **Búsqueda y filtros**: por texto, oficio, provincia y localidad (con datos oficiales de la API Georef), o con **"Cerca de mí"** usando la ubicación del navegador.
+- **Zona de cobertura real**: cada profesional define hasta cuántos km trabaja, y solo aparece si llega a tu ubicación.
+- **Perfiles completos**: descripción, años de experiencia, horarios, costo de la visita, medios de pago, urgencias 24 h, fotos de obras, certificados y referencias.
+- **Contacto por WhatsApp** con un solo toque. El número nunca se muestra en la página.
+- **Reseñas confiables**: solo puede opinar quien contactó al profesional desde la plataforma, y sus reseñas llevan la marca "Contactó por la plataforma". Pueden incluir fotos y el profesional puede responderlas.
+- **Pedidos de presupuesto**: describís lo que necesitás y les llega a los profesionales del oficio que trabajan en tu zona.
+- **Favoritos** y botón para compartir perfiles.
+
+### Para el profesional
+
+- Publicar y editar su perfil (hasta 3 oficios), con fotos que se comprimen en el navegador antes de subirse.
+- **Panel** con las visitas y los contactos de los últimos 7 y 30 días, las reseñas sin responder y los pedidos de su zona.
+- Pedido de **verificación de certificados o matrícula**, que revisa un administrador.
+- Avisos por email: reseña nueva, pedido nuevo en su zona y resultado de la verificación.
+
+### Administración
+
+- Aprobar o rechazar verificaciones, moderar las reseñas denunciadas y destacar perfiles.
+
+### Además
+
+- **Ranking justo**: el orden por calificación usa un promedio bayesiano, así un perfil con una sola reseña de 5 ★ no supera a uno con muchas reseñas buenas.
+- **SEO**: páginas por oficio y zona (por ejemplo `/electricista/cordoba/mendiolaza`), sitemap, datos estructurados (JSON-LD) y URLs canónicas.
+- **Antispam**: límites de reseñas, pedidos y denuncias por usuario.
+- **Privacidad** (Ley 25.326): descarga de tus datos, baja de la cuenta y control de los avisos por email.
+- **Diseño mobile first**, con menú hamburguesa en pantallas chicas.
+
+## Tecnologías
+
+| Área | Tecnología |
+| --- | --- |
+| Framework | [Next.js 16](https://nextjs.org) (App Router, Server Components, Server Actions, Cache Components) |
+| Lenguaje | TypeScript + React 19 |
+| Estilos | [Tailwind CSS v4](https://tailwindcss.com) (con tokens de diseño propios) |
+| Autenticación | [Auth.js (NextAuth v5)](https://authjs.dev) con login de Google |
+| Base de datos | PostgreSQL en [Supabase](https://supabase.com) con Row Level Security |
+| ORM | [Prisma 7](https://www.prisma.io) con el driver adapter `pg` |
+| Almacenamiento de fotos | Supabase Storage (subida directa desde el navegador con URLs firmadas) |
+| Ubicaciones | [API Georef](https://datosgobar.github.io/georef-ar-api/) del Gobierno de Argentina (provincias y localidades) |
+| Validación | [Zod 4](https://zod.dev) |
+| Emails | [Resend](https://resend.com) (opcional) |
+| Tests | [Vitest](https://vitest.dev) |
+| Deploy | [Vercel](https://vercel.com) |
+
+## Cómo correrlo en tu máquina
+
+**Requisitos:** Node.js 20 o superior, un proyecto en Supabase y credenciales OAuth de Google.
 
 ```bash
+# 1. Instalar dependencias (también genera el cliente de Prisma)
+npm install
+
+# 2. Configurar las variables de entorno
+cp .env.example .env.local
+#    y completar .env.local (ver la tabla de abajo)
+
+# 3. Crear las tablas y cargar los datos de ejemplo
+npm run db:deploy
+npm run db:seed
+
+# 4. (Opcional) Crear el bucket de fotos en Supabase Storage
+npm run storage:setup
+
+# 5. Levantar el servidor de desarrollo
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Después, abrí [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Variables de entorno
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Variable | Para qué sirve |
+| --- | --- |
+| `AUTH_SECRET` | Clave para firmar las sesiones |
+| `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | Login con Google. El redirect URI es `http://localhost:3000/api/auth/callback/google` |
+| `DATABASE_URL` | Conexión de la app a Postgres (pooler de Supabase, puerto 6543) |
+| `DIRECT_URL` | Conexión para migraciones y seed (puerto 5432) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Subida de fotos. Sin ella, la app funciona pero sin fotos |
+| `ADMIN_EMAILS` | Emails con acceso a `/admin`, separados por coma |
+| `SITE_URL` | URL pública del sitio (emails, sitemap, links canónicos) |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Envío de emails. Sin la key, los avisos solo se registran en la consola |
 
-## Learn More
+`.env.example` explica cada una con más detalle.
 
-To learn more about Next.js, take a look at the following resources:
+### Scripts
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Comando | Qué hace |
+| --- | --- |
+| `npm run dev` | Servidor de desarrollo |
+| `npm run build` / `npm start` | Build y servidor de producción |
+| `npm run lint` | ESLint |
+| `npm test` | Tests con Vitest |
+| `npm run db:migrate -- --name <cambio>` | Crear y aplicar una migración nueva |
+| `npm run db:deploy` | Aplicar las migraciones (producción) |
+| `npm run db:seed` | Cargar los perfiles de ejemplo |
+| `npm run db:studio` | Explorar la base con Prisma Studio |
+| `npm run storage:setup` | Crear el bucket público `media` en Supabase |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+> **Windows:** `npm test` tiene que correrse desde una ruta con la unidad en mayúscula (`C:\...`). Desde `c:\...`, Vitest falla con "failed to find the current suite".
 
-## Deploy on Vercel
+## Estructura del proyecto
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```
+prisma/              esquema, migraciones y seed
+scripts/             tareas de mantenimiento (setup de Storage)
+src/
+  app/               rutas (páginas, Server Actions y API)
+  components/        componentes de UI
+  lib/               lógica de negocio: consultas, validaciones, ranking, geolocalización, emails
+  proxy.ts           protección de rutas privadas y 404 de URLs inválidas
+tests/               tests unitarios
+docs/boceto.html     boceto navegable original
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
-# mercado-trabajo
+## Estado del proyecto
+
+El MVP y las funcionalidades extra están completos. Falta:
+
+- [ ] Deploy en Vercel
+- [ ] Pago de perfiles destacados con Mercado Pago (hoy los activa un administrador)
+- [ ] Paginación del listado y búsqueda que ignore las tildes
+- [ ] Tests de componentes con Testing Library
+
+Los textos de `/terminos` y `/privacidad` son **borradores** y tiene que revisarlos un abogado antes del lanzamiento.

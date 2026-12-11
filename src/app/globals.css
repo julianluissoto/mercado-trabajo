@@ -1,49 +1,76 @@
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@import "tailwindcss";
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/*
+  Tokens de diseño (ver CLAUDE.md → "Estilo visual").
+  Cada --color-x genera utilidades bg-x / text-x / border-x, etc.
+*/
+@theme {
+  --color-header: #a78bfa; /* franja superior */
+  --color-header-ink: #2e1065;
+  --color-header-soft: #c4b5fd; /* fin del degradé del banner */
+  --color-page: #ededed; /* fondo general */
+  --color-card: #ffffff;
+  --color-ink: #333333;
+  --color-muted: #737373;
+  --color-line: #e6e6e6;
+  --color-brand: #6d28d9; /* botones primarios / links */
+  --color-brand-hover: #5b21b6;
+  --color-brand-soft: #f3effe; /* fondos suaves, botón secundario */
+  --color-accent: #7c3aed; /* estrellas */
+  --color-success: #00a650; /* "Certificado verificado" */
+  --color-danger: #f23d4f;
+
+  --radius-card: 6px;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.12);
+  --shadow-card-hover: 0 7px 16px rgba(0, 0, 0, 0.15);
+
+  --font-sans: "Proxima Nova", -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* Breakpoint del boceto: el buscador baja a otra línea por debajo de 760px */
+  --breakpoint-nav: 760px;
+
+  /* Menú hamburguesa: el panel entra desde la izquierda */
+  --animate-menu-in: menu-in 0.2s ease-out;
+  @keyframes menu-in {
+    from {
+      transform: translateX(-100%);
+    }
   }
 }
 
-html {
-  height: 100%;
+@layer base {
+  body {
+    @apply bg-page font-sans text-ink leading-[1.45];
+  }
+  a {
+    @apply text-brand;
+  }
 }
 
-html,
-body {
-  max-width: 100vw;
-  overflow-x: hidden;
-}
-
-body {
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-* {
-  box-sizing: border-box;
-  padding: 0;
-  margin: 0;
-}
-
-a {
-  color: inherit;
-  text-decoration: none;
-}
-
-@media (prefers-color-scheme: dark) {
-  html {
-    color-scheme: dark;
+@layer components {
+  .btn {
+    @apply inline-flex cursor-pointer items-center gap-2 rounded-card border border-line bg-white px-3.5 py-2 font-semibold text-ink no-underline hover:border-[#cfcfcf];
+  }
+  .btn-primary {
+    @apply border-brand bg-brand text-white hover:border-brand-hover hover:bg-brand-hover;
+  }
+  .btn-soft {
+    @apply border-brand-soft bg-brand-soft text-brand;
+  }
+  .btn-ghost {
+    @apply border-transparent bg-transparent text-inherit hover:border-transparent;
+  }
+  .btn-sm {
+    @apply px-2.5 py-1.5 text-[.88rem];
+  }
+  .field,
+  .field-select {
+    @apply w-full rounded-card border border-line bg-white px-3 py-2.5 focus:border-brand focus:shadow-[0_0_0_2px_var(--color-brand-soft)] focus:outline-none;
+  }
+  .field-select {
+    @apply w-auto min-w-0 flex-[1_1_180px];
+  }
+  .wrap {
+    @apply mx-auto max-w-275 px-4;
   }
 }

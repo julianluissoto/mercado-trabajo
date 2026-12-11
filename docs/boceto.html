@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Manos a la Obra — Boceto</title>
+<!--
+  BOCETO (mockup) — todo es estado en memoria.
+  Para producción (Claude Code):
+   - Login Google: Auth.js (NextAuth) con GoogleProvider, Firebase Auth o Supabase Auth.
+   - Datos: tablas users, profiles, references, reviews (1 reseña por usuario por perfil).
+   - Imágenes (certificado / obra): S3, Cloudinary, Supabase Storage o Vercel Blob.
+-->
+<style>
+  :root{
+    /* Paleta estilo marketplace en violeta */
+    --header:#a78bfa;        /* franja superior (equivalente al amarillo) */
+    --header-ink:#2e1065;
+    --bg:#ededed; --card:#fff; --ink:#333; --muted:#737373; --line:#e6e6e6;
+    --brand:#6d28d9;         /* botón primario / links (equivalente al azul) */
+    --brand-hover:#5b21b6;
+    --brand-2:#f3effe;       /* fondos suaves */
+    --accent:#7c3aed;        /* estrellas */
+    --success:#00a650;       /* verde "verificado" */
+    --danger:#f23d4f;
+    --radius:6px; --shadow:0 1px 2px rgba(0,0,0,.12);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Proxima Nova",-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.45}
+  button,input,select,textarea{font:inherit}
+  a{color:var(--brand)}
+  .wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+
+  /* Header */
+  header{position:sticky;top:0;z-index:20;background:var(--header);color:var(--header-ink);box-shadow:0 1px 0 rgba(0,0,0,.1)}
+  .nav{display:flex;align-items:center;justify-content:space-between;height:60px;gap:16px}
+  .logo{display:flex;align-items:center;gap:8px;font-weight:800;font-size:1.05rem;letter-spacing:-.02em;white-space:nowrap;color:var(--header-ink)}
+  .logo-mark{width:38px;height:38px;border-radius:50%;background:#fff;color:var(--brand);display:grid;place-items:center;font-size:1.1rem;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+  .header-search{flex:1;max-width:600px;display:flex;background:#fff;border-radius:2px;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+  .header-search input{flex:1;border:none;padding:10px 14px;font-size:.95rem;outline:none;min-width:0;border-radius:2px 0 0 2px}
+  .header-search button{border:none;border-left:1px solid var(--line);background:#fff;padding:0 14px;cursor:pointer;color:var(--muted);font-size:1rem;border-radius:0 2px 2px 0}
+  .subnav{display:flex;gap:18px;font-size:.85rem;padding:0 0 10px;color:var(--header-ink);opacity:.85;overflow-x:auto;white-space:nowrap}
+  .subnav span{cursor:pointer}
+  .nav-actions{display:flex;align-items:center;gap:8px}
+  .btn{border:1px solid var(--line);background:#fff;color:var(--ink);padding:9px 14px;border-radius:var(--radius);cursor:pointer;font-weight:600;display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+  .btn:hover{border-color:#cfcfcf}
+  .btn-primary{background:var(--brand);border-color:var(--brand);color:#fff}
+  .btn-primary:hover{background:var(--brand-hover);border-color:var(--brand-hover)}
+  .btn-soft{background:var(--brand-2);border-color:var(--brand-2);color:var(--brand)}
+  header .btn{border-color:transparent}
+  .btn-ghost{background:transparent;border-color:transparent;color:inherit}
+  .btn-sm{padding:6px 10px;font-size:.88rem}
+  .g-icon{width:18px;height:18px}
+  .user-chip{display:flex;align-items:center;gap:8px;font-weight:600;font-size:.92rem}
+  .avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;flex:none}
+
+  /* Hero */
+  .hero-band{background:linear-gradient(180deg,var(--header) 0,var(--header) 0%,#c4b5fd 100%);padding:0 0 70px}
+  .banner{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:28px 0 0;color:var(--header-ink)}
+  .banner h1{font-size:clamp(1.5rem,3.6vw,2.3rem);margin:0 0 6px;letter-spacing:-.02em;line-height:1.15}
+  .banner p{margin:0;opacity:.85;max-width:560px}
+  .banner .art{font-size:4.5rem;line-height:1}
+  .hero{margin-top:-50px}
+  .search{display:flex;gap:8px;flex-wrap:wrap;background:#fff;padding:12px;border-radius:var(--radius);box-shadow:0 1px 6px rgba(0,0,0,.12)}
+  .search select{flex:1 1 180px;border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;background:#fff;min-width:0}
+  .chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin-top:16px}
+  .chip{border:none;background:#fff;border-radius:var(--radius);padding:12px 8px;cursor:pointer;font-size:.85rem;box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--ink)}
+  .chip .ic{width:44px;height:44px;border-radius:50%;background:var(--brand-2);display:grid;place-items:center;font-size:1.3rem}
+  .chip:hover{box-shadow:0 4px 12px rgba(0,0,0,.12)}
+  .chip.active{outline:2px solid var(--brand);color:var(--brand);font-weight:700}
+  .chip.active .ic{background:var(--brand);}
+
+  /* Grid */
+  .section-head{display:flex;justify-content:space-between;align-items:baseline;margin:24px 0 12px}
+  .section-head h2{margin:0;font-size:1.15rem}
+  .muted{color:var(--muted)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;padding-bottom:48px}
+  .card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;cursor:pointer;transition:box-shadow .15s}
+  .card:hover{box-shadow:0 7px 16px rgba(0,0,0,.15)}
+  .card-img{height:140px;background:var(--brand-2);position:relative;border-bottom:1px solid var(--line)}
+  .card-img img{width:100%;height:100%;object-fit:cover;display:block}
+  .badge{position:absolute;top:10px;left:10px;background:var(--brand);color:#fff;border-radius:3px;padding:3px 8px;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.02em}
+  .verified-line{color:var(--success);font-weight:600;font-size:.85rem;margin-top:6px}
+  .card-body{padding:14px}
+  .card-top{display:flex;gap:10px;align-items:center}
+  .card h3{margin:0;font-size:1rem}
+  .stars{color:var(--accent);letter-spacing:1px;white-space:nowrap}
+  .rating-line{display:flex;align-items:center;gap:6px;font-size:.88rem;margin-top:8px}
+  .card p.desc{margin:8px 0 0;font-size:.9rem;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .empty{grid-column:1/-1;text-align:center;padding:40px;color:var(--muted)}
+
+  /* Modal */
+  .overlay{position:fixed;inset:0;background:rgba(20,24,22,.5);display:none;align-items:flex-start;justify-content:center;padding:24px 12px;overflow:auto;z-index:50}
+  .overlay.open{display:flex}
+  .modal{background:#fff;border-radius:8px;width:100%;max-width:720px;box-shadow:0 20px 60px rgba(0,0,0,.25);overflow:hidden}
+  .modal-head{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line)}
+  .modal-head h2{margin:0;font-size:1.1rem}
+  .modal-body{padding:20px}
+  .close{border:none;background:transparent;font-size:1.5rem;cursor:pointer;line-height:1;color:var(--muted)}
+
+  .profile-head{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+  .profile-head .avatar{width:64px;height:64px;font-size:1.5rem}
+  .profile-head h3{margin:0;font-size:1.3rem}
+  .contact{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+  .wa{background:var(--brand-2);border-color:var(--brand-2);color:var(--brand)}
+  .block{border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-top:14px}
+  .block h4{margin:0 0 10px;font-size:.95rem;display:flex;align-items:center;gap:6px}
+  .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+  .gallery figure{margin:0;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+  .gallery img{width:100%;height:110px;object-fit:cover;display:block}
+  .gallery figcaption{font-size:.8rem;padding:6px 8px;color:var(--muted)}
+  .ref{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line);gap:8px}
+  .ref:last-child{border-bottom:none}
+  .review{padding:10px 0;border-bottom:1px solid var(--line)}
+  .review:last-child{border-bottom:none}
+  .review-top{display:flex;justify-content:space-between;gap:8px;font-size:.9rem}
+  .review p{margin:4px 0 0;font-size:.92rem}
+  .summary{display:flex;align-items:center;gap:16px;margin-bottom:8px}
+  .summary .big{font-size:2.2rem;font-weight:800;line-height:1}
+  .bars{flex:1;display:grid;gap:3px}
+  .bar{display:flex;align-items:center;gap:6px;font-size:.78rem;color:var(--muted)}
+  .bar span.track{flex:1;height:6px;background:var(--line);border-radius:6px;overflow:hidden}
+  .bar span.fill{display:block;height:100%;background:var(--accent)}
+
+  .star-input{display:flex;gap:2px;font-size:1.7rem;cursor:pointer;user-select:none}
+  .star-input span{color:#ddd6fe;transition:color .1s}
+  .field:focus,.search select:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-2)}
+  .star-input span.on{color:var(--accent)}
+
+  /* Forms */
+  label{display:block;font-weight:600;font-size:.88rem;margin:12px 0 4px}
+  .field{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}
+  textarea.field{min-height:80px;resize:vertical}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .hint{font-size:.8rem;color:var(--muted);margin-top:4px}
+  .drop{border:2px dashed var(--line);border-radius:12px;padding:16px;text-align:center;color:var(--muted);cursor:pointer;background:#fcfbf8}
+  .drop:hover{border-color:var(--brand)}
+  .previews{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .previews img{width:84px;height:84px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+  .ref-row{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:8px}
+  .form-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+  .notice{background:var(--brand-2);border-radius:10px;padding:10px 12px;font-size:.88rem;margin-bottom:6px}
+
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(100px);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;transition:transform .25s;z-index:80;font-size:.92rem}
+  .toast.show{transform:translateX(-50%) translateY(0)}
+
+  footer{border-top:1px solid var(--line);padding:20px 0;color:var(--muted);font-size:.85rem;text-align:center}
+
+  @media (max-width:760px){
+    .nav{flex-wrap:wrap;height:auto;padding:10px 16px}
+    .header-search{order:3;flex-basis:100%;max-width:none}
+    .banner .art{display:none}
+  }
+  @media (max-width:560px){
+    .row,.ref-row{grid-template-columns:1fr}
+    .nav-actions .hide-sm{display:none}
+    .user-chip .name{display:none}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <div class="logo"><div class="logo-mark">🛠</div>Manos a la Obra</div>
+    <div class="header-search">
+      <input id="q" placeholder="Buscar oficios, servicios y más…" />
+      <button aria-label="Buscar">🔍</button>
+    </div>
+    <div class="nav-actions" id="navActions"></div>
+  </div>
+  <div class="wrap subnav"><span>📍 Córdoba</span><span>Categorías ▾</span><span>Mejor calificados</span><span>Con certificado</span><span>Ayuda</span></div>
+</header>
+
+<div class="hero-band">
+  <div class="wrap banner">
+    <div>
+      <h1>Encontrá al profesional de oficio que necesitás</h1>
+      <p>Electricistas, plomeros, gasistas, aire acondicionado, masajistas y más. Con referencias y calificaciones reales.</p>
+    </div>
+    <div class="art">🧰</div>
+  </div>
+</div>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="search">
+      <select id="zone">
+        <option value="">Todas las zonas</option>
+      </select>
+      <select id="sort">
+        <option value="rating">Mejor calificados</option>
+        <option value="reviews">Más reseñas</option>
+        <option value="name">Nombre A–Z</option>
+      </select>
+    </div>
+    <div class="chips" id="chips"></div>
+  </section>
+
+  <div class="section-head">
+    <h2 id="resultsTitle">Profesionales</h2>
+    <span class="muted" id="count"></span>
+  </div>
+  <div class="grid" id="grid"></div>
+</main>
+
+<footer>Boceto · Manos a la Obra · Los datos son de ejemplo</footer>
+
+<!-- Modal genérico -->
+<div class="overlay" id="overlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head"><h2 id="modalTitle"></h2><button class="close" onclick="closeModal()" aria-label="Cerrar">×</button></div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------- Datos de ejemplo ---------- */
+const TRADES = [
+  {id:"electricista",label:"Electricista",icon:"⚡"},
+  {id:"plomero",label:"Plomero",icon:"🚰"},
+  {id:"gasista",label:"Gasista",icon:"🔥"},
+  {id:"aire",label:"Aire acondicionado",icon:"❄️"},
+  {id:"masajista",label:"Masajista",icon:"💆"},
+  {id:"albanil",label:"Albañil",icon:"🧱"},
+  {id:"pintor",label:"Pintor",icon:"🎨"},
+  {id:"carpintero",label:"Carpintero",icon:"🪚"},
+];
+const ZONES = ["Córdoba Capital","Villa Carlos Paz","Río Ceballos","Villa Allende","Alta Gracia","Mendiolaza"];
+const COLORS = ["#1f6f5c","#c0703a","#5560a8","#a8455e","#3d7ea6","#7a6a2f","#6b4c9a"];
+
+// Imagen placeholder SVG (simula foto de certificado / obra)
+function placeholderImg(text, hue){
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='400' height='260'>
+    <defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'>
+      <stop offset='0' stop-color='hsl(${hue},45%,78%)'/><stop offset='1' stop-color='hsl(${hue+30},45%,62%)'/></linearGradient></defs>
+    <rect width='400' height='260' fill='url(#g)'/>
+    <text x='50%' y='52%' font-family='system-ui,sans-serif' font-size='22' font-weight='700' fill='rgba(0,0,0,.55)' text-anchor='middle'>${text}</text></svg>`;
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+
+let profiles = [
+  {id:1,name:"Martín Gómez",trade:"electricista",zone:"Córdoba Capital",phone:"+54 351 555-1234",
+   desc:"Electricista matriculado con 12 años de experiencia. Instalaciones domiciliarias, tableros, puesta a tierra y certificados.",
+   verified:true,
+   media:[{type:"Certificado",caption:"Matrícula profesional",src:placeholderImg("📜 Matrícula",150)},
+          {type:"Obra",caption:"Tablero nuevo en casa de familia",src:placeholderImg("⚡ Tablero",40)}],
+   refs:[{name:"Laura Pérez",phone:"+54 351 555-9876"},{name:"Ferretería El Tornillo",phone:"+54 351 555-1111"}],
+   reviews:[{by:"Carolina R.",stars:5,text:"Puntual y prolijo. Me dejó todo funcionando y explicó cada cosa.",date:"2026-11-20"},
+            {by:"Diego M.",stars:4,text:"Buen trabajo, un poco más caro de lo que esperaba.",date:"2026-10-02"}]},
+  {id:2,name:"Rosa Fernández",trade:"masajista",zone:"Villa Carlos Paz",phone:"+54 3541 55-4321",
+   desc:"Masajes descontracturantes y deportivos. Atención a domicilio o en consultorio.",
+   verified:true,
+   media:[{type:"Certificado",caption:"Diploma en masoterapia",src:placeholderImg("🎓 Diploma",280)}],
+   refs:[{name:"Gimnasio Fuerza",phone:"+54 3541 55-2222"}],
+   reviews:[{by:"Sofía L.",stars:5,text:"Excelente, volví a los pocos días.",date:"2026-11-28"},
+            {by:"Pablo T.",stars:5,text:"Muy profesional.",date:"2026-11-10"},
+            {by:"Ana G.",stars:4,text:"Muy bueno, el horario fue complicado de coordinar.",date:"2026-09-15"}]},
+  {id:3,name:"Javier Sosa",trade:"gasista",zone:"Villa Allende",phone:"+54 351 555-7788",
+   desc:"Gasista matriculado. Instalaciones, pruebas de hermeticidad, conexión de artefactos y planos para habilitación.",
+   verified:true,
+   media:[{type:"Certificado",caption:"Matrícula de gasista",src:placeholderImg("📜 Matrícula gas",20)},
+          {type:"Obra",caption:"Instalación de calefactor tiro balanceado",src:placeholderImg("🔥 Calefactor",0)}],
+   refs:[{name:"Constructora Sierras",phone:"+54 351 555-3333"}],
+   reviews:[{by:"Hernán V.",stars:5,text:"Resolvió una pérdida que nadie encontraba.",date:"2026-11-05"}]},
+  {id:4,name:"Lucas Herrera",trade:"aire",zone:"Córdoba Capital",phone:"+54 351 555-4455",
+   desc:"Instalación, carga de gas y service de equipos split e inverter. Trabajo con garantía.",
+   verified:false,
+   media:[{type:"Obra",caption:"Instalación split 3000 frigorías",src:placeholderImg("❄️ Split",200)}],
+   refs:[{name:"Marta Quiroga",phone:"+54 351 555-6666"}],
+   reviews:[{by:"Gustavo P.",stars:4,text:"Rápido y limpio.",date:"2026-12-01"},
+            {by:"Valeria N.",stars:3,text:"Buen trabajo pero llegó tarde.",date:"2026-11-12"}]},
+  {id:5,name:"Ricardo Paz",trade:"plomero",zone:"Río Ceballos",phone:"+54 3543 55-8899",
+   desc:"Destapaciones, pérdidas, instalación de termotanques y griferías. Urgencias.",
+   verified:false,
+   media:[{type:"Obra",caption:"Cambio de cañerías de baño",src:placeholderImg("🚰 Baño",190)}],
+   refs:[],
+   reviews:[]},
+  {id:6,name:"Nicolás Ruiz",trade:"carpintero",zone:"Mendiolaza",phone:"+54 351 555-2020",
+   desc:"Muebles a medida en melamina y madera maciza. Placares, bajo mesadas y esquineros.",
+   verified:true,
+   media:[{type:"Obra",caption:"Placard con puertas corredizas",src:placeholderImg("🪚 Placard",30)},
+          {type:"Obra",caption:"Bajo mesada esquinero",src:placeholderImg("🪚 Esquinero",60)}],
+   refs:[{name:"Inmobiliaria Norte",phone:"+54 351 555-0000"}],
+   reviews:[{by:"Florencia D.",stars:5,text:"Quedó hermoso el placard, muy prolijo.",date:"2026-10-22"}]},
+];
+
+/* ---------- Estado ---------- */
+let currentUser = null;           // { name, email, color }
+let activeTrade = "";
+let newRating = 0;
+
+/* ---------- Helpers ---------- */
+const $ = s => document.querySelector(s);
+const tradeOf = id => TRADES.find(t=>t.id===id) || {label:id,icon:"🔧"};
+const initials = n => n.split(" ").map(p=>p[0]).slice(0,2).join("").toUpperCase();
+const colorFor = n => COLORS[[...n].reduce((a,c)=>a+c.charCodeAt(0),0)%COLORS.length];
+const avg = p => p.reviews.length ? p.reviews.reduce((a,r)=>a+r.stars,0)/p.reviews.length : 0;
+const starStr = v => "★".repeat(Math.round(v)) + "☆".repeat(5-Math.round(v));
+const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const digits = s => s.replace(/\D/g,"");
+function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2400)}
+
+/* ---------- Login con Google (simulado) ---------- */
+const G_ICON = `<svg class="g-icon" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>`;
+
+function openLogin(after){
+  openModal("Ingresar", `
+    <p class="muted" style="margin-top:0">Ingresá para publicar tu perfil o dejar una reseña.</p>
+    <button class="btn" style="width:100%;justify-content:center;padding:12px" id="gBtn">${G_ICON} Continuar con Google</button>
+    <p class="hint" style="text-align:center">Boceto: simula el login. En producción usar Auth.js / Firebase / Supabase con proveedor Google.</p>`);
+  $("#gBtn").onclick = () => {
+    currentUser = {name:"Julián Demo", email:"julian.demo@gmail.com", color:"#5560a8"};
+    closeModal(); renderNav(); toast("Sesión iniciada con Google");
+    if(after) after();
+  };
+}
+function logout(){ currentUser=null; renderNav(); toast("Sesión cerrada"); }
+function requireLogin(fn){ currentUser ? fn() : openLogin(fn); }
+
+function renderNav(){
+  const n = $("#navActions");
+  if(!currentUser){
+    n.innerHTML = `<button class="btn btn-ghost" onclick="requireLogin(openPublish)">＋ <span class="hide-sm">Publicar mi perfil</span></button>
+                   <button class="btn" onclick="openLogin()">${G_ICON}<span class="hide-sm">Ingresar</span></button>`;
+  } else {
+    const mine = profiles.find(p=>p.owner===currentUser.email);
+    n.innerHTML = `<button class="btn btn-primary" onclick="${mine?`openProfile(${mine.id})`:"openPublish()"}">${mine?"Mi perfil":"＋ <span class='hide-sm'>Publicar mi perfil</span>"}</button>
+      <div class="user-chip"><div class="avatar" style="background:${currentUser.color}">${initials(currentUser.name)}</div><span class="name">${esc(currentUser.name)}</span></div>
+      <button class="btn btn-ghost btn-sm" onclick="logout()">Salir</button>`;
+  }
+}
+
+/* ---------- Listado ---------- */
+function renderFilters(){
+  $("#zone").innerHTML += ZONES.map(z=>`<option>${z}</option>`).join("");
+  $("#chips").innerHTML = [`<button class="chip active" data-t=""><span class="ic">🔎</span>Todos</button>`]
+    .concat(TRADES.map(t=>`<button class="chip" data-t="${t.id}"><span class="ic">${t.icon}</span>${t.label}</button>`)).join("");
+  $("#chips").onclick = e => {
+    const b = e.target.closest(".chip"); if(!b) return;
+    activeTrade = b.dataset.t;
+    document.querySelectorAll(".chip").forEach(c=>c.classList.toggle("active",c===b));
+    renderGrid();
+  };
+  ["#q","#zone","#sort"].forEach(s=>$(s).addEventListener("input",renderGrid));
+}
+
+function renderGrid(){
+  const q = $("#q").value.trim().toLowerCase(), zone=$("#zone").value, sort=$("#sort").value;
+  let list = profiles.filter(p =>
+    (!activeTrade || p.trade===activeTrade) && (!zone || p.zone===zone) &&
+    (!q || (p.name+" "+p.desc+" "+tradeOf(p.trade).label).toLowerCase().includes(q)));
+  list.sort((a,b)=> sort==="rating" ? avg(b)-avg(a) : sort==="reviews" ? b.reviews.length-a.reviews.length : a.name.localeCompare(b.name));
+  $("#resultsTitle").textContent = activeTrade ? tradeOf(activeTrade).label + "s" : "Profesionales";
+  $("#count").textContent = `${list.length} resultado${list.length!==1?"s":""}`;
+  $("#grid").innerHTML = list.length ? list.map(p=>{
+    const a=avg(p), cover=p.media[0];
+    return `<article class="card" onclick="openProfile(${p.id})">
+      <div class="card-img">${cover?`<img src="${cover.src}" alt="">`:""}
+        <span class="badge">${tradeOf(p.trade).label}</span></div>
+      <div class="card-body">
+        <div class="card-top"><div class="avatar" style="background:${colorFor(p.name)}">${initials(p.name)}</div>
+          <div><h3>${esc(p.name)}</h3><div class="muted" style="font-size:.85rem">📍 ${esc(p.zone)}</div></div></div>
+        <div class="rating-line">${p.reviews.length?`<span class="stars">${starStr(a)}</span><b>${a.toFixed(1)}</b><span class="muted">(${p.reviews.length})</span>`:`<span class="muted">Sin reseñas todavía</span>`}</div>
+        <p class="desc">${esc(p.desc)}</p>
+        ${p.verified?`<div class="verified-line">✓ Certificado verificado</div>`:""}
+      </div></article>`;
+  }).join("") : `<div class="empty">No encontramos profesionales con esos filtros.</div>`;
+}
+
+/* ---------- Detalle de perfil ---------- */
+function openProfile(id){
+  const p = profiles.find(x=>x.id===id), a=avg(p), t=tradeOf(p.trade);
+  const dist=[5,4,3,2,1].map(s=>({s,n:p.reviews.filter(r=>r.stars===s).length}));
+  const isOwner = currentUser && p.owner===currentUser.email;
+  openModal(`${t.icon} ${t.label}`, `
+    <div class="profile-head">
+      <div class="avatar" style="background:${colorFor(p.name)}">${initials(p.name)}</div>
+      <div style="flex:1"><h3>${esc(p.name)} ${p.verified?`<span title="Subió certificado" style="color:var(--success)">✓</span>`:""}</h3>
+        <div class="muted">📍 ${esc(p.zone)} · ${p.reviews.length?`<span class="stars">${starStr(a)}</span> ${a.toFixed(1)} (${p.reviews.length})`:"Sin reseñas"}</div></div>
+    </div>
+    <p>${esc(p.desc)}</p>
+    <div class="contact">
+      <a class="btn btn-primary" href="tel:${digits(p.phone)}">📞 ${esc(p.phone)}</a>
+      <a class="btn wa" href="https://wa.me/${digits(p.phone)}" target="_blank" rel="noopener">💬 WhatsApp</a>
+    </div>
+
+    <div class="block"><h4>📷 Certificados y obras de referencia</h4>
+      ${p.media.length?`<div class="gallery">${p.media.map(m=>`<figure><img src="${m.src}" alt=""><figcaption><b>${esc(m.type)}</b> · ${esc(m.caption)}</figcaption></figure>`).join("")}</div>`:`<span class="muted">No cargó imágenes.</span>`}
+    </div>
+
+    <div class="block"><h4>👥 Referencias</h4>
+      ${p.refs.length?p.refs.map(r=>`<div class="ref"><span>${esc(r.name)}</span><a href="tel:${digits(r.phone)}">${esc(r.phone)}</a></div>`).join(""):`<span class="muted">No cargó referencias.</span>`}
+    </div>
+
+    <div class="block"><h4>⭐ Calificaciones y comentarios</h4>
+      ${p.reviews.length?`<div class="summary"><div><div class="big">${a.toFixed(1)}</div><div class="stars">${starStr(a)}</div><div class="muted" style="font-size:.8rem">${p.reviews.length} reseña${p.reviews.length>1?"s":""}</div></div>
+        <div class="bars">${dist.map(d=>`<div class="bar">${d.s}★<span class="track"><span class="fill" style="width:${p.reviews.length?d.n/p.reviews.length*100:0}%"></span></span>${d.n}</div>`).join("")}</div></div>`:""}
+      <div id="reviewsList">${p.reviews.length?p.reviews.map(r=>`<div class="review"><div class="review-top"><b>${esc(r.by)}</b><span class="stars">${starStr(r.stars)}</span></div><div class="muted" style="font-size:.78rem">${r.date}</div><p>${esc(r.text)}</p></div>`).join(""):`<span class="muted">Todavía no hay reseñas. ¡Sé el primero!</span>`}</div>
+      ${isOwner?`<p class="hint">No podés calificar tu propio perfil.</p>`:`
+      <div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
+        <b style="font-size:.92rem">Dejá tu reseña</b>
+        <div class="star-input" id="starInput">${[1,2,3,4,5].map(i=>`<span data-v="${i}">★</span>`).join("")}</div>
+        <textarea class="field" id="reviewText" placeholder="Contá cómo fue el trabajo…"></textarea>
+        <div class="form-actions" style="margin-top:8px"><button class="btn btn-primary" onclick="submitReview(${p.id})">Publicar reseña</button></div>
+      </div>`}
+    </div>`);
+  newRating=0;
+  const si=$("#starInput");
+  if(si){
+    const paint=v=>si.querySelectorAll("span").forEach(s=>s.classList.toggle("on",+s.dataset.v<=v));
+    si.onmouseover=e=>e.target.dataset.v&&paint(+e.target.dataset.v);
+    si.onmouseleave=()=>paint(newRating);
+    si.onclick=e=>{ if(e.target.dataset.v){ newRating=+e.target.dataset.v; paint(newRating);} };
+  }
+}
+
+function submitReview(id){
+  requireLogin(()=>{
+    const p=profiles.find(x=>x.id===id);
+    const textEl=$("#reviewText"); const text=textEl?textEl.value.trim():"";
+    if(!newRating){ toast("Elegí de 1 a 5 estrellas"); return; }
+    if(text.length<5){ toast("Escribí un comentario"); return; }
+    const already=p.reviews.findIndex(r=>r.byEmail===currentUser.email);
+    const review={by:currentUser.name,byEmail:currentUser.email,stars:newRating,text,date:new Date().toISOString().slice(0,10)};
+    if(already>=0) p.reviews[already]=review; else p.reviews.unshift(review);
+    toast(already>=0?"Reseña actualizada":"¡Gracias por tu reseña!");
+    openProfile(id); renderGrid();
+  });
+}
+
+/* ---------- Publicar perfil ---------- */
+let draftMedia=[];
+function openPublish(){
+  draftMedia=[];
+  openModal("Publicar mi perfil", `
+    <div class="notice">Sesión: <b>${esc(currentUser.email)}</b> (Google)</div>
+    <div class="row">
+      <div><label>Nombre y apellido *</label><input class="field" id="fName" value="${esc(currentUser.name)}"></div>
+      <div><label>Teléfono de contacto *</label><input class="field" id="fPhone" placeholder="+54 351 …" inputmode="tel"></div>
+    </div>
+    <div class="row">
+      <div><label>Oficio *</label><select class="field" id="fTrade">${TRADES.map(t=>`<option value="${t.id}">${t.icon} ${t.label}</option>`).join("")}</select></div>
+      <div><label>Zona *</label><select class="field" id="fZone">${ZONES.map(z=>`<option>${z}</option>`).join("")}</select></div>
+    </div>
+    <label>Descripción de tus servicios *</label>
+    <textarea class="field" id="fDesc" placeholder="Experiencia, qué trabajos hacés, horarios…"></textarea>
+
+    <label>Foto de certificado u obra de referencia</label>
+    <div class="row">
+      <select class="field" id="fMediaType"><option>Certificado</option><option>Obra</option></select>
+      <input class="field" id="fMediaCaption" placeholder="Descripción breve (opcional)">
+    </div>
+    <div class="drop" onclick="$('#fFile').click()" style="margin-top:8px">📎 Tocá para subir una o más imágenes<br><span class="hint">JPG o PNG · máx. 5 MB c/u</span></div>
+    <input type="file" id="fFile" accept="image/*" multiple hidden>
+    <div class="previews" id="previews"></div>
+
+    <label>Referencias (nombre y teléfono)</label>
+    <div class="hint">Personas o clientes que puedan dar referencias de tu trabajo.</div>
+    <div id="refsBox"></div>
+    <button class="btn btn-sm" style="margin-top:8px" onclick="addRefRow()">＋ Agregar referencia</button>
+
+    <div class="form-actions">
+      <button class="btn" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="savePublish()">Publicar</button>
+    </div>`);
+  addRefRow();
+  $("#fFile").onchange = e => {
+    [...e.target.files].forEach(f=>{
+      if(f.size>5*1024*1024){ toast(`${f.name} supera 5 MB`); return; }
+      const r=new FileReader();
+      r.onload=ev=>{ draftMedia.push({type:$("#fMediaType").value,caption:$("#fMediaCaption").value||f.name,src:ev.target.result}); renderPreviews(); };
+      r.readAsDataURL(f);
+    });
+    e.target.value="";
+  };
+}
+function renderPreviews(){ $("#previews").innerHTML=draftMedia.map(m=>`<img src="${m.src}" title="${esc(m.type)}: ${esc(m.caption)}">`).join(""); }
+function addRefRow(){
+  const d=document.createElement("div"); d.className="ref-row";
+  d.innerHTML=`<input class="field rName" placeholder="Nombre"><input class="field rPhone" placeholder="Teléfono" inputmode="tel"><button class="btn btn-sm" onclick="this.parentElement.remove()">✕</button>`;
+  $("#refsBox").appendChild(d);
+}
+function savePublish(){
+  const name=$("#fName").value.trim(), phone=$("#fPhone").value.trim(), desc=$("#fDesc").value.trim();
+  if(!name||!phone||!desc){ toast("Completá los campos obligatorios"); return; }
+  const refs=[...document.querySelectorAll(".ref-row")].map(r=>({name:r.querySelector(".rName").value.trim(),phone:r.querySelector(".rPhone").value.trim()})).filter(r=>r.name&&r.phone);
+  const p={id:Date.now(),owner:currentUser.email,name,phone,desc,trade:$("#fTrade").value,zone:$("#fZone").value,
+           verified:draftMedia.some(m=>m.type==="Certificado"),media:draftMedia,refs,reviews:[]};
+  profiles.unshift(p);
+  closeModal(); renderNav(); renderGrid(); toast("¡Perfil publicado!");
+  setTimeout(()=>openProfile(p.id),300);
+}
+
+/* ---------- Modal ---------- */
+function openModal(title,html){ $("#modalTitle").textContent=title; $("#modalBody").innerHTML=html; $("#overlay").classList.add("open"); document.body.style.overflow="hidden"; }
+function closeModal(){ $("#overlay").classList.remove("open"); document.body.style.overflow=""; }
+document.addEventListener("keydown",e=>e.key==="Escape"&&closeModal());
+
+/* ---------- Init ---------- */
+renderFilters(); renderNav(); renderGrid();
+</script>
+</body>
+</html>
