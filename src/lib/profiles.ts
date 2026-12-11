@@ -1,7 +1,7 @@
 import { cache } from "react";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
-import { TRADES } from "@/lib/catalog";
+import { getCustomTrades, getMainTrades } from "@/lib/trades";
 import type { ProfileFilters } from "@/lib/filters";
 import { boundingBox, distanceKm, MAX_COVERAGE_KM, type LatLon } from "@/lib/geo";
 import { getLocalidades, isProvinciaId } from "@/lib/georef";
@@ -65,7 +65,11 @@ export async function searchProfiles(f: ProfileFilters): Promise<ProfileCardData
   }
   if (f.q) {
     // Texto libre: nombre, descripción, localidad, o el nombre del oficio ("plomer" → plomero)
-    const tradeMatches = TRADES.filter((t) => norm(t.label).includes(norm(f.q)) || norm(t.plural).includes(norm(f.q))).map((t) => t.id);
+    const [custom, main] = await Promise.all([getCustomTrades().catch(() => []), getMainTrades()]);
+    const tradeMatches = [
+      ...main.filter((t) => norm(t.label).includes(norm(f.q)) || norm(t.plural).includes(norm(f.q))).map((t) => t.id),
+      ...custom.filter((t) => norm(t.label).includes(norm(f.q))).map((t) => t.label),
+    ];
     where.OR = [
       { name: { contains: f.q, mode: "insensitive" } },
       { description: { contains: f.q, mode: "insensitive" } },

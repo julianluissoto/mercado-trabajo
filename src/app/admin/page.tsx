@@ -3,12 +3,16 @@ import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ConfirmButton } from "@/components/AdminTools";
 import Stars from "@/components/Stars";
-import { tradeOf, reportReasonLabel } from "@/lib/catalog";
+import { CUSTOM_TRADE_ICON, isCustomTrade, reportReasonLabel, TRADES } from "@/lib/catalog";
+import { CreateTradeForm, OfficialTradeRow } from "@/components/TradeAdmin";
 import { isAdmin } from "@/lib/admin";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/session";
-import { resolveReport, reviewVerification, setFeatured } from "./actions";
+import { getCustomTrades, getOfficialTrades, getTradeOf } from "@/lib/trades";
+import { deleteProfile } from "../publicar/actions";
+import { adminDeleteJob, resolveReport, reviewVerification, setFeatured } from "./actions";
 
 export const metadata: Metadata = { title: "Administración", robots: { index: false } };
 
@@ -18,7 +22,11 @@ export default function AdminPage({ searchParams }: PageProps<"/admin">) {
       <h1 className="mb-4 text-[1.3rem] font-bold">🛡️ Administración</h1>
       <Suspense fallback={<div className="h-96 animate-pulse rounded-card bg-white shadow-card" />}>
         {searchParams.then((sp) => (
-          <Admin q={typeof sp.q === "string" ? sp.q.trim().slice(0, 80) : ""} />
+          <Admin
+            q={typeof sp.q === "string" ? sp.q.trim().slice(0, 80) : ""}
+            deleted={sp.eliminado === "perfil"}
+            promote={typeof sp.rubro === "string" && isCustomTrade(sp.rubro) ? sp.rubro : undefined}
+          />
         ))}
       </Suspense>
     </main>
@@ -28,12 +36,12 @@ export default function AdminPage({ searchParams }: PageProps<"/admin">) {
 const dateFmt = new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "short", year: "numeric" });
 const section = "mb-4 rounded-lg bg-white p-4 shadow-card";
 
-async function Admin({ q }: { q: string }) {
+async function Admin({ q, deleted, promote }: { q: string; deleted: boolean; promote?: string }) {
   const session = await getSession();
   if (!isAdmin(session)) notFound();
 
   const now = new Date();
-  const [pending, reports, featured, found] = await Promise.all([
+  const [pending, reports, featured, found, jobs, customTrades, official, usageRows, tradeOf] = await Promise.all([
     db.profile.findMany({
       where: { verificationStatus: "PENDING" },
       orderBy: { updatedAt: "asc" },
@@ -48,17 +56,43 @@ async function Admin({ q }: { q: string }) {
       },
     }),
     db.profile.findMany({ where: { featuredUntil: { gt: now } }, select: { id: true, name: true, featuredUntil: true } }),
-    q
-      ? db.profile.findMany({
-          where: { name: { contains: q, mode: "insensitive" } },
-          take: 20,
-          select: { id: true, name: true, trades: true, localidadNombre: true, featuredUntil: true },
-        })
-      : Promise.resolve([]),
+    // Publicaciones: las que coinciden con la búsqueda (nombre o email), o las últimas actualizadas
+    db.profile.findMany({
+      where: q
+        ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { user: { email: { contains: q, mode: "insensitive" } } }] }
+        : undefined,
+      orderBy: { updatedAt: "desc" },
+      take: 20,
+      select: { id: true, name: true, trades: true, localidadNombre: true, featuredUntil: true, updatedAt: true },
+    }),
+    db.jobRequest.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 20,
+      select: {
+        id: true,
+        trade: true,
+        description: true,
+        status: true,
+        localidadNombre: true,
+        createdAt: true,
+        author: { select: { name: true } },
+        _count: { select: { responses: true } },
+      },
+    }),
+    getCustomTrades(),
+    getOfficialTrades(),
+    db.$queryRaw<{ t: string; n: bigint }[]>`SELECT t, COUNT(*) AS n FROM "Profile", unnest("trades") AS t GROUP BY t`,
+    getTradeOf(),
   ]);
+  const usage = new Map(usageRows.map((r) => [r.t, Number(r.n)]));
 
   return (
     <>
+      {deleted && (
+        <p role="status" className="mb-4 rounded-card bg-success/10 px-4 py-3 text-success">
+          ✓ Eliminamos el perfil.
+        </p>
+      )}
       <section className={section}>
         <h2 className="mb-2 font-bold">Verificaciones pendientes ({pending.length})</h2>
         {!pending.length && <p className="text-muted">No hay pedidos de verificación.</p>}
@@ -147,18 +181,108 @@ async function Admin({ q }: { q: string }) {
             </form>
           </div>
         ))}
-        <form className="mt-3 flex gap-2" action="/admin">
-          <input name="q" defaultValue={q} placeholder="Buscar profesional por nombre" className="field max-w-80" />
+      </section>
+
+      <section className={section} id="publicaciones">
+        <h2 className="mb-2 font-bold">Publicaciones</h2>
+        <form className="mb-2 flex gap-2" action="/admin#publicaciones">
+          <input name="q" defaultValue={q} placeholder="Buscar por nombre o email" className="field max-w-80" />
           <button className="btn btn-soft">Buscar</button>
+          {q && (
+            <Link href="/admin#publicaciones" className="btn btn-ghost">
+              Limpiar
+            </Link>
+          )}
         </form>
+        <p className="mb-1 text-[.82rem] text-muted">{q ? `Resultados para “${q}”` : "Últimas actualizadas"}</p>
+        {!found.length && <p className="text-muted">No encontramos perfiles.</p>}
         {found.map((p) => (
-          <div key={p.id} className="flex items-center justify-between gap-2 border-b border-line py-1.5 text-[.9rem] last:border-b-0">
-            <span>
-              {p.name} <span className="text-muted">· {p.trades.map((t) => tradeOf(t).label).join(", ")} · {p.localidadNombre}</span>
+          <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-2 text-[.9rem] last:border-b-0">
+            <span className="min-w-0">
+              <Link href={`/profesional/${p.id}`} className="font-semibold">
+                {p.name}
+              </Link>{" "}
+              <span className="text-muted">
+                · {p.trades.map((t) => tradeOf(t).label).join(", ")} · {p.localidadNombre} · {dateFmt.format(p.updatedAt)}
+              </span>
             </span>
-            <form action={setFeatured.bind(null, p.id, 30)}>
-              <button className="btn btn-soft btn-sm">{p.featuredUntil && p.featuredUntil > now ? "Renovar 30 días" : "Destacar 30 días"}</button>
-            </form>
+            <span className="flex flex-wrap gap-1.5">
+              <Link href={`/admin/perfil/${p.id}`} className="btn btn-soft btn-sm">
+                ✏️ Editar
+              </Link>
+              <form action={setFeatured.bind(null, p.id, 30)}>
+                <button className="btn btn-ghost btn-sm">{p.featuredUntil && p.featuredUntil > now ? "★ Renovar 30 días" : "★ Destacar 30 días"}</button>
+              </form>
+              <ConfirmButton
+                action={deleteProfile.bind(null, p.id)}
+                confirmText={`¿Eliminar el perfil de ${p.name}? Se borran sus fotos, referencias y reseñas. No se puede deshacer.`}
+              >
+                🗑️ Eliminar
+              </ConfirmButton>
+            </span>
+          </div>
+        ))}
+      </section>
+
+      <section className={section}>
+        <h2 className="mb-2 font-bold">Pedidos de presupuesto recientes</h2>
+        {!jobs.length && <p className="text-muted">No hay pedidos.</p>}
+        {jobs.map((j) => (
+          <div key={j.id} className="flex flex-wrap items-start justify-between gap-2 border-b border-line py-2 text-[.9rem] last:border-b-0">
+            <div className="min-w-0 flex-1">
+              <b>{tradeOf(j.trade).label}</b>{" "}
+              <span className="text-muted">
+                · {j.localidadNombre} · {j.author.name ?? "Usuario"} · {dateFmt.format(j.createdAt)} · {j._count.responses} respuestas
+                {j.status === "CLOSED" && " · cerrado"}
+              </span>
+              <p className="line-clamp-2">{j.description}</p>
+            </div>
+            <ConfirmButton action={adminDeleteJob.bind(null, j.id)} confirmText="¿Eliminar este pedido y sus respuestas?">
+              🗑️ Eliminar
+            </ConfirmButton>
+          </div>
+        ))}
+      </section>
+
+      <section className={section} id="rubros">
+        <h2 className="mb-1 font-bold">Rubros</h2>
+        <p className="mb-3 text-[.85rem] text-muted">
+          Los rubros oficiales aparecen en la grilla de categorías, en los menús y en los formularios, y tienen página propia (por ejemplo /maestro).
+        </p>
+
+        <h3 className="mb-1 text-[.9rem] font-semibold">Fijos del sitio</h3>
+        <p className="mb-3 text-[.88rem]">
+          {TRADES.map((t) => `${t.icon} ${t.label}`).join("   ")}
+        </p>
+
+        <h3 className="mb-1 text-[.9rem] font-semibold">Creados por la administración ({official.length})</h3>
+        {!official.length && <p className="mb-2 text-[.88rem] text-muted">Todavía no hay. Creá el primero abajo.</p>}
+        <div className="mb-3">
+          {official.map((t) => (
+            <OfficialTradeRow key={t.id} trade={t} count={usage.get(t.id) ?? 0} />
+          ))}
+        </div>
+
+        <CreateTradeForm fromCustom={promote} />
+
+        <h3 className="mt-4 mb-1 text-[.9rem] font-semibold">Escritos por profesionales ({customTrades.length})</h3>
+        <p className="mb-2 text-[.82rem] text-muted">
+          Si uno se repite o conviene tenerlo como categoría, hacelo oficial. Si es inapropiado, editá los perfiles que lo usan: cuando ninguno lo usa, desaparece.
+        </p>
+        {!customTrades.length && <p className="text-[.88rem] text-muted">Todavía nadie escribió un oficio propio.</p>}
+        {customTrades.map((t) => (
+          <div key={t.label} className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-1.5 text-[.9rem] last:border-b-0">
+            <Link href={`/?trade=${encodeURIComponent(t.label)}`}>
+              {CUSTOM_TRADE_ICON} {t.label}
+            </Link>
+            <span className="flex items-center gap-2">
+              <span className="text-muted">
+                {t.count} perfil{t.count === 1 ? "" : "es"}
+              </span>
+              <Link href={`/admin?rubro=${encodeURIComponent(t.label)}#rubros`} className="btn btn-soft btn-sm">
+                ⭐ Hacer oficial
+              </Link>
+            </span>
           </div>
         ))}
       </section>

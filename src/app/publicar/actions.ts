@@ -1,19 +1,27 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { auth, signOut } from "@/auth";
+import { isAdmin } from "@/lib/admin";
+import { canonicalTrade } from "@/lib/catalog";
 import { db } from "@/lib/db";
 import { resolveUbicacion } from "@/lib/georef";
 import { recomputeRatings } from "@/lib/ratings";
 import { fieldErrors, profileSchema, type FormState } from "@/lib/profile-schema";
 import { ownsPath, publicUrl, removeUploads, verifyUploads } from "@/lib/storage";
+import { getCustomTrades, getOfficialTrades, TRADES_TAG } from "@/lib/trades";
 
-/** Crea o actualiza el perfil del usuario logueado (1 por usuario). El payload viaja como JSON. */
+/**
+ * Crea o actualiza el perfil del usuario logueado (1 por usuario). El payload viaja como JSON.
+ * Con el campo "profileId", un admin edita el perfil de otra persona.
+ */
 export async function saveProfile(_prev: FormState, formData: FormData): Promise<FormState> {
   const session = await auth();
   const userId = session?.user?.id;
   if (!userId) return { status: "error", message: "Tu sesión expiró. Ingresá de nuevo." };
+  const adminTarget = String(formData.get("profileId") ?? "");
+  if (adminTarget && !isAdmin(session)) return { status: "error", message: "No autorizado." };
 
   let raw: unknown;
   try {
@@ -27,6 +35,24 @@ export async function saveProfile(_prev: FormState, formData: FormData): Promise
   }
   const data = parsed.data;
 
+  // Oficios: los clásicos por id; los propios se reutilizan si ya existen ("maestra particular" → "Maestra particular")
+  const [existingTrades, official] = await Promise.all([
+    getCustomTrades().then((list) => list.map((t) => t.label)),
+    getOfficialTrades(),
+  ]);
+  const trades: string[] = [];
+  for (const t of data.trades) {
+    const c = canonicalTrade(t, existingTrades, official);
+    if (!c) {
+      return {
+        status: "error",
+        message: "Revisá los campos marcados.",
+        fields: { trades: `"${t}" no es un nombre de oficio válido (3 a 40 letras, sin símbolos raros)` },
+      };
+    }
+    if (!trades.includes(c)) trades.push(c);
+  }
+
   const ubicacion = await resolveUbicacion(data.provinciaId, data.localidadId).catch(() => null);
   if (!ubicacion) {
     return { status: "error", message: "Revisá tu ubicación.", fields: { localidadId: "Elegí tu localidad de la lista" } };
@@ -35,11 +61,12 @@ export async function saveProfile(_prev: FormState, formData: FormData): Promise
   const [user, existing] = await Promise.all([
     db.user.findUnique({ where: { id: userId }, select: { id: true } }),
     db.profile.findUnique({
-      where: { userId },
+      where: adminTarget ? { id: adminTarget } : { userId },
       select: { id: true, verificationStatus: true, media: { select: { id: true, storagePath: true } } },
     }),
   ]);
   if (!user) return { status: "error", message: "Tu sesión es anterior a tu cuenta: salí y volvé a ingresar." };
+  if (adminTarget && !existing) return { status: "error", message: "El perfil ya no existe." };
 
   // Fotos: las existentes tienen que ser de este perfil; las nuevas, subidas por este usuario
   const existingIds = new Set(existing?.media.map((m) => m.id));
@@ -64,7 +91,7 @@ export async function saveProfile(_prev: FormState, formData: FormData): Promise
   const fields = {
     name: data.name,
     phone: data.phone,
-    trades: data.trades,
+    trades,
     description: data.description,
     ...ubicacion,
     coverageKm: data.coverageKm,
@@ -100,24 +127,30 @@ export async function saveProfile(_prev: FormState, formData: FormData): Promise
   });
 
   await removeUploads(removed.map((m) => m.storagePath));
+  updateTag(TRADES_TAG);
   revalidatePath("/");
   redirect(`/profesional/${profile.id}?${existing ? "actualizado" : "publicado"}=1`);
 }
 
-/** Da de baja el perfil (y sus fotos). La cuenta de usuario sigue existiendo. */
-export async function deleteProfile(): Promise<FormState> {
+/**
+ * Da de baja el perfil (y sus fotos). La cuenta de usuario sigue existiendo.
+ * Con profileId, un admin elimina el perfil de otra persona.
+ */
+export async function deleteProfile(profileId?: string): Promise<FormState> {
   const session = await auth();
   const userId = session?.user?.id;
   if (!userId) return { status: "error", message: "Tu sesión expiró." };
+  if (profileId && !isAdmin(session)) return { status: "error", message: "No autorizado." };
   const profile = await db.profile.findUnique({
-    where: { userId },
+    where: profileId ? { id: profileId } : { userId },
     select: { id: true, media: { select: { storagePath: true } }, reviews: { select: { photos: true } } },
   });
-  if (!profile) redirect("/");
+  if (!profile) redirect(profileId ? "/admin" : "/");
   await db.profile.delete({ where: { id: profile.id } });
   await removeUploads([...profile.media.map((m) => m.storagePath), ...profile.reviews.flatMap((r) => r.photos)]);
+  updateTag(TRADES_TAG);
   revalidatePath("/");
-  redirect("/?perfil-eliminado=1");
+  redirect(profileId ? "/admin?eliminado=perfil" : "/?perfil-eliminado=1");
 }
 
 /** Borra la cuenta completa: perfil, reseñas, favoritos, pedidos y fotos. Ley 25.326 (derecho de supresión). */
@@ -146,6 +179,7 @@ export async function deleteAccount(_prev: FormState, formData: FormData): Promi
     // Reseñas de este usuario: hay que recalcular el promedio de cada perfil afectado
     const affected = await db.review.findMany({ where: { authorId: userId }, select: { profileId: true } });
     await db.user.delete({ where: { id: userId } });
+    updateTag(TRADES_TAG);
     for (const { profileId } of affected) await recomputeRatings(db, profileId);
     await removeUploads(files);
   }

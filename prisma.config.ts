@@ -2,7 +2,7 @@ import { config } from "dotenv";
 import { defineConfig } from "prisma/config";
 
 // Mismo archivo de variables que usa Next.js
-config({ path: ".env.local", quiet: true });
+config({ path: [".env.local", ".env"], quiet: true }); // el que exista (como Next.js)
 
 export default defineConfig({
   schema: "prisma/schema.prisma",

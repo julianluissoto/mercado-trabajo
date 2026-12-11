@@ -14,7 +14,7 @@
 ## Estado actual / cómo correrlo
 
 - Hechos: pasos 1 a 7 del roadmap, más los extras de la sección "Funcionalidades extra" (abajo). Falta el deploy (paso 8) y lo que figura en "Pendientes".
-- `cp .env.example .env.local`, completar `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `DATABASE_URL` y `DIRECT_URL`, y correr `npm run dev`.
+- `cp .env.example .env` (también sirve `.env.local`: Next, Prisma, el seed y `storage:setup` leen el que exista), completar `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `DATABASE_URL` y `DIRECT_URL`, y correr `npm run dev`.
   En Google Cloud Console, el redirect URI es `http://localhost:3000/api/auth/callback/google`.
 - Fotos: cargar `SUPABASE_SERVICE_ROLE_KEY` y correr **una vez** `npm run storage:setup` (crea el bucket público `media`). Sin la key, la app
   funciona pero los selectores de fotos aparecen deshabilitados.
@@ -107,8 +107,23 @@ Favorite      PK(userId, profileId)
 Report        reporterId, reviewId?, reason, details, status (OPEN | RESOLVED | DISMISSED)   UNIQUE(reporterId, reviewId)
 JobRequest    authorId, trade, description, photos[], status (OPEN | CLOSED), ubicación Georef
 JobResponse   requestId, profileId, message             UNIQUE(requestId, profileId)
+Trade         id (slug), label, plural, icon             → rubros oficiales creados por un admin
 ```
-Los oficios, los medios de pago y los motivos de denuncia son catálogos fijos en `src/lib/catalog.ts`.
+Los medios de pago y los motivos de denuncia son catálogos fijos en `src/lib/catalog.ts`.
+
+**Oficios (rubros)**, tres clases, todas guardadas en `Profile.trades` / `JobRequest.trade`:
+- **Clásicos**: 8 fijos en `TRADES` (`src/lib/catalog.ts`).
+- **Oficiales**: los crea un admin en `/admin#rubros` (tabla `Trade`, id = slug en minúscula como "maestro"). Igual que los clásicos: ícono, grilla de categorías, menú,
+  formularios, página SEO `/maestro` y sitemap. Se leen con `getOfficialTrades()` / `getMainTrades()` / `getTradeOf()` de `src/lib/trades.ts` (solo servidor);
+  a los componentes cliente les llegan como props. **No uses `tradeOf(id)` sin la lista de oficiales en el servidor: usá `await getTradeOf()`.**
+  `src/proxy.ts` los reconoce con `isOfficialTradeId` (`src/lib/trade-ids.ts`, caché en memoria de 1 minuto). Un id no puede ser una ruta del sitio (`RESERVED_SLUGS`).
+  Se borran solo si ningún perfil ni pedido abierto los usa. "Hacer oficial" un oficio propio mueve los perfiles y pedidos que lo usaban.
+- **Propios**: los escribe cada profesional ("Maestra/o particular").
+Los propios se guardan con su nombre tal cual en `Profile.trades` / `JobRequest.trade` (empiezan con mayúscula, así nunca chocan con los ids clásicos, que van en minúscula).
+- El servidor siempre pasa lo que escribió el usuario por `canonicalTrade()`: un clásico escrito a mano vuelve a su id, y uno propio que ya existe se reutiliza (sin importar mayúsculas ni tildes).
+- `getCustomTrades()` (`src/lib/trades.ts`, `"use cache"` con tag `TRADES_TAG`) lista los propios en uso. **Toda acción que cambie los oficios de un perfil tiene que llamar a `updateTag(TRADES_TAG)`**,
+  y la que cambie rubros oficiales, a `updateTag(OFFICIAL_TRADES_TAG)`.
+- Los oficios propios no tienen página SEO ni entran en el sitemap. Un oficio propio desaparece cuando ningún perfil lo usa.
 
 ### Ubicación: API Georef (reemplaza el catálogo fijo de "zonas" del boceto)
 
@@ -145,7 +160,9 @@ Los oficios, los medios de pago y los motivos de denuncia son catálogos fijos e
 - **Fotos** (`src/lib/storage.ts`, `src/components/PhotoPicker.tsx`): el navegador comprime a WebP (máx. 1600 px) y sube directo a Supabase Storage
   con una URL firmada (`prepareUploads`), porque Vercel limita el body a 4,5 MB. Las rutas son `<kind>/<userId>/<uuid>.<ext>`, y el servidor
   verifica con `ownsPath` + `verifyUploads` (tamaño y tipo) antes de guardarlas.
-- **Verificación** por admin: `/admin` (emails en `ADMIN_EMAILS`) aprueba o rechaza (con motivo) los perfiles PENDING, modera denuncias y destaca perfiles por 30 días.
+- **Administración** (`/admin`, emails en `ADMIN_EMAILS`): aprueba o rechaza (con motivo) los perfiles PENDING, modera denuncias, destaca perfiles por 30 días,
+  busca publicaciones por nombre o email, **edita cualquier perfil** (`/admin/perfil/[id]`, reutiliza `ProfileForm` con `adminProfileId`), **elimina perfiles, reseñas y pedidos**
+  y administra los rubros (crear, editar, borrar y hacer oficiales los que escribieron los profesionales). En el detalle de un perfil, el admin ve una barra con Editar / Eliminar y un botón para borrar cada reseña.
 - **Pedidos de presupuesto**: `/pedidos/nuevo` y `/pedidos` (los míos, con las respuestas). Los profesionales del oficio con cobertura sobre
   el lugar los ven y responden en `/mi-panel#pedidos` (`src/lib/jobs.ts`). Duran 30 días y hay un límite de 5 por día.
 - **Mi panel** (`/mi-panel`): visitas y contactos de los últimos 7 y 30 días, favoritos, reseñas sin responder, estado de verificación y pedidos.
@@ -182,7 +199,7 @@ Los oficios, los medios de pago y los motivos de denuncia son catálogos fijos e
 /publicar                           crear/editar mi perfil        (privada)
 /mi-panel, /favoritos, /cuenta      (privadas)
 /pedidos, /pedidos/nuevo            pedidos de presupuesto        (privadas)
-/admin                              verificación, denuncias, destacados (ADMIN_EMAILS)
+/admin, /admin/perfil/[id]          verificación, denuncias, destacados, editar/eliminar publicaciones (ADMIN_EMAILS)
 /api/auth/[...nextauth], /api/geo/..., /api/contacto/[id], /api/perfil/[id]/vista, /api/cuenta/datos
 ```
 
@@ -194,8 +211,8 @@ Tokens tomados del boceto. En Tailwind (`src/app/globals.css`) se llaman `--colo
 `rounded-card`, `shadow-card` y el breakpoint `max-nav:` (por debajo de 760px).
 
 ```css
---header:#a78bfa;      /* franja superior (equivalente al amarillo de ML) */
---header-ink:#2e1065;
+--header:#ffe600;      /* franja superior: amarillo ML (el violeta #a78bfa tenía poco contraste) */
+--header-ink:#333333;
 --bg:#ededed;          /* fondo gris ML */
 --card:#ffffff;
 --ink:#333333; --muted:#737373; --line:#e6e6e6;

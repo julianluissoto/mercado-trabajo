@@ -1,5 +1,5 @@
 // Filtros del listado. Sin dependencias de servidor: lo usan también componentes cliente.
-import { isTradeId, type TradeId } from "@/lib/catalog";
+import { isValidTrade } from "@/lib/catalog";
 import { isArgentinaLatLon } from "@/lib/geo";
 
 export const SORTS = {
@@ -12,7 +12,8 @@ export type Sort = keyof typeof SORTS;
 
 export type ProfileFilters = {
   q: string;
-  trade: TradeId | "";
+  /** Id clásico o nombre de un oficio creado por un profesional. */
+  trade: string;
   provincia: string;
   localidad: string;
   /** "Cerca de mí": coordenadas del navegador (redondeadas a ~100 m) */
@@ -42,7 +43,7 @@ export function parseFilters(sp: Record<string, string | string[] | undefined>):
   const hasPlace = near || (isProvinciaId(provincia) && isLocalidadId(localidad));
   return {
     q: first(sp.q).trim().slice(0, 100),
-    trade: isTradeId(trade) ? trade : "",
+    trade: isValidTrade(trade) ? trade : "",
     provincia: !near && isProvinciaId(provincia) ? provincia : "",
     localidad: !near && isProvinciaId(provincia) && isLocalidadId(localidad) ? localidad : "",
     lat: near ? round3(lat) : null,

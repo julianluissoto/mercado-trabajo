@@ -1,9 +1,8 @@
 import { z } from "zod";
-import { PAYMENT_METHODS, TRADES } from "@/lib/catalog";
+import { PAYMENT_METHODS } from "@/lib/catalog";
 import { MAX_COVERAGE_KM } from "@/lib/geo";
 import { normalizePhone } from "@/lib/phone";
 
-const tradeIds = TRADES.map((t) => t.id) as [string, ...string[]];
 const paymentIds = PAYMENT_METHODS.map((p) => p.id) as [string, ...string[]];
 
 const phone = z
@@ -37,7 +36,8 @@ export const profileSchema = z
     name: z.string().trim().min(3, { error: "Ingresá tu nombre y apellido" }).max(80),
     phone,
     trades: z
-      .array(z.enum(tradeIds))
+      // Ids clásicos o nombres de oficios propios: el servidor los lleva a su forma canónica (canonicalTrade)
+      .array(z.string().trim().min(1).max(40, { error: "El nombre del oficio puede tener hasta 40 caracteres" }))
       .min(1, { error: "Elegí al menos un oficio" })
       .max(3, { error: "Podés elegir hasta 3 oficios" })
       .transform((a) => [...new Set(a)]),

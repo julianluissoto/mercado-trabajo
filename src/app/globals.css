@@ -5,9 +5,9 @@
   Cada --color-x genera utilidades bg-x / text-x / border-x, etc.
 */
 @theme {
-  --color-header: #a78bfa; /* franja superior */
-  --color-header-ink: #2e1065;
-  --color-header-soft: #c4b5fd; /* fin del degradé del banner */
+  --color-header: #ffe600; /* franja superior (amarillo ML: mejor contraste que el violeta) */
+  --color-header-ink: #333333;
+  --color-header-soft: #fff7b3; /* fin del degradé del banner */
   --color-page: #ededed; /* fondo general */
   --color-card: #ffffff;
   --color-ink: #333333;
@@ -41,6 +41,10 @@
 @layer base {
   body {
     @apply bg-page font-sans text-ink leading-[1.45];
+  }
+  /* Menú hamburguesa (y cualquier <dialog> modal) abierto: la página de atrás no scrollea */
+  body:has(dialog[open]) {
+    overflow: hidden;
   }
   a {
     @apply text-brand;

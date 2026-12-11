@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { TRADES } from "@/lib/catalog";
 import { filtersHref, parseFilters } from "@/lib/filters";
 import { localidadesConPerfiles, searchProfiles } from "@/lib/profiles";
 import { resolveSeo, seoPath, seoPlacesWithProfiles, seoTitle, slugsById } from "@/lib/seo";
+import { getMainTrades } from "@/lib/trades";
 import ProfileGrid from "./ProfileGrid";
 
 /** Listado de una página SEO (oficio + zona opcional). Va dentro de <Suspense>. */
@@ -74,7 +74,7 @@ export default async function SeoListing({ oficio, provincia: provSlug, localida
         <Link href={filtersHref(filters, {})}>Buscar con más filtros →</Link>
         {" · "}
         Otros oficios:{" "}
-        {TRADES.filter((t) => t.id !== trade.id).map((t, i) => (
+        {(await getMainTrades()).filter((t) => t.id !== trade.id).map((t, i) => (
           <span key={t.id}>
             {i > 0 && ", "}
             <Link href={seoPath(t.id, provincia, undefined)}>{t.plural}</Link>

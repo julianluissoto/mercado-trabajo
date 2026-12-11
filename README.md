@@ -17,11 +17,9 @@ Conseguir un buen plomero o electricista suele depender del boca a boca. **Merca
 trabajadores de oficios (electricistas, plomeros, gasistas, técnicos de aire acondicionado, masajistas, albañiles, pintores y carpinteros)
 para que cualquier persona pueda **buscarlos por zona, comparar opiniones y contactarlos al instante**.
 
-El proyecto está pensado para sumarse al ecosistema de Mercado Libre, por eso sigue su estilo visual, en tonos violeta.
-
 ### Para quien busca un profesional
 
-- **Búsqueda y filtros**: por texto, oficio, provincia y localidad (con datos oficiales de la API Georef), o con **"Cerca de mí"** usando la ubicación del navegador.
+- **Búsqueda y filtros**: por texto, oficio (los 8 clásicos más los que crean los propios profesionales), provincia y localidad (con datos oficiales de la API Georef), o con **"Cerca de mí"** usando la ubicación del navegador.
 - **Zona de cobertura real**: cada profesional define hasta cuántos km trabaja, y solo aparece si llega a tu ubicación.
 - **Perfiles completos**: descripción, años de experiencia, horarios, costo de la visita, medios de pago, urgencias 24 h, fotos de obras, certificados y referencias.
 - **Contacto por WhatsApp** con un solo toque. El número nunca se muestra en la página.
@@ -31,7 +29,7 @@ El proyecto está pensado para sumarse al ecosistema de Mercado Libre, por eso s
 
 ### Para el profesional
 
-- Publicar y editar su perfil (hasta 3 oficios), con fotos que se comprimen en el navegador antes de subirse.
+- Publicar y editar su perfil (hasta 3 oficios). Si su oficio no está en la lista (por ejemplo, "Maestra/o particular"), lo escribe y se crea. Las fotos se comprimen en el navegador antes de subirse.
 - **Panel** con las visitas y los contactos de los últimos 7 y 30 días, las reseñas sin responder y los pedidos de su zona.
 - Pedido de **verificación de certificados o matrícula**, que revisa un administrador.
 - Avisos por email: reseña nueva, pedido nuevo en su zona y resultado de la verificación.
@@ -39,6 +37,8 @@ El proyecto está pensado para sumarse al ecosistema de Mercado Libre, por eso s
 ### Administración
 
 - Aprobar o rechazar verificaciones, moderar las reseñas denunciadas y destacar perfiles.
+- Editar o eliminar cualquier perfil, reseña o pedido de presupuesto.
+- Crear rubros nuevos (por ejemplo 📚 Maestro), con su ícono, categoría y página propia, y pasar a oficiales los que escribieron los profesionales.
 
 ### Además
 
@@ -74,8 +74,8 @@ El proyecto está pensado para sumarse al ecosistema de Mercado Libre, por eso s
 npm install
 
 # 2. Configurar las variables de entorno
-cp .env.example .env.local
-#    y completar .env.local (ver la tabla de abajo)
+cp .env.example .env
+#    y completar .env (ver la tabla de abajo)
 
 # 3. Crear las tablas y cargar los datos de ejemplo
 npm run db:deploy
@@ -99,7 +99,7 @@ Después, abrí [http://localhost:3000](http://localhost:3000).
 | `DATABASE_URL` | Conexión de la app a Postgres (pooler de Supabase, puerto 6543) |
 | `DIRECT_URL` | Conexión para migraciones y seed (puerto 5432) |
 | `SUPABASE_SERVICE_ROLE_KEY` | Subida de fotos. Sin ella, la app funciona pero sin fotos |
-| `ADMIN_EMAILS` | Emails con acceso a `/admin`, separados por coma |
+| `ADMIN_EMAILS` | Emails de los administradores (acceso a `/admin` y a editar o eliminar publicaciones), separados por coma |
 | `SITE_URL` | URL pública del sitio (emails, sitemap, links canónicos) |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Envío de emails. Sin la key, los avisos solo se registran en la consola |
 

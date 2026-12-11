@@ -30,7 +30,7 @@ let client: SupabaseClient | null = null;
 export function storageAdmin(): SupabaseClient {
   const url = supabaseUrl();
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) throw new Error("Falta SUPABASE_SERVICE_ROLE_KEY en .env.local (ver .env.example)");
+  if (!url || !key) throw new Error("Falta SUPABASE_SERVICE_ROLE_KEY en .env (o .env.local) (ver .env.example)");
   client ??= createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
   return client;
 }

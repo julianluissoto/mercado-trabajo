@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { JobRespondForm } from "@/components/JobTools";
-import { tradeOf } from "@/lib/catalog";
+import { getTradeOf } from "@/lib/trades";
 import { db } from "@/lib/db";
 import { formatKm } from "@/lib/geo";
 import { jobsForPro, JOB_DAYS } from "@/lib/jobs";
@@ -34,6 +34,7 @@ const STATUS: Record<string, { text: string; cls: string }> = {
 };
 
 async function Panel() {
+  const tradeOf = await getTradeOf();
   const userId = await requireUserId("/mi-panel");
   const profile = await db.profile.findUnique({ where: { userId } });
   if (!profile) redirect("/publicar");

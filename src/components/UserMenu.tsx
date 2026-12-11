@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { signOut } from "@/auth";
 import { isAdmin } from "@/lib/admin";
-import { TRADES } from "@/lib/catalog";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/session";
+import { getMainTrades } from "@/lib/trades";
 import Avatar from "./Avatar";
+import Dropdown from "./Dropdown";
 import GoogleIcon from "./GoogleIcon";
 
 /** Datos del usuario para los menús (lee la sesión: va dentro de <Suspense>). */
@@ -96,16 +97,20 @@ export default async function UserMenu() {
           ＋ Publicar mi perfil
         </Link>
       )}
-      <details className="relative [&[open]>summary]:bg-white/30">
-        <summary className="flex cursor-pointer list-none items-center gap-2 rounded-card px-1.5 py-1 text-[.92rem] font-semibold [&::-webkit-details-marker]:hidden">
-          <Avatar name={user.name} image={user.image} />
-          <span className="max-w-32 truncate">{user.name}</span> ▾
-        </summary>
+      <Dropdown
+        className="relative [&[open]>summary]:bg-white/30"
+        summary={
+          <summary className="flex cursor-pointer list-none items-center gap-2 rounded-card px-1.5 py-1 text-[.92rem] font-semibold [&::-webkit-details-marker]:hidden">
+            <Avatar name={user.name} image={user.image} />
+            <span className="max-w-32 truncate">{user.name}</span> ▾
+          </summary>
+        }
+      >
         <nav className="absolute right-0 z-50 mt-1 w-52 overflow-hidden rounded-card bg-white py-1 text-[.92rem] shadow-[0_4px_16px_rgba(0,0,0,.18)]">
           <AccountLinks user={user} item={item} />
           <SignOutForm item={item} />
         </nav>
-      </details>
+      </Dropdown>
     </>
   );
 }
@@ -116,7 +121,7 @@ export function UserMenuSkeleton() {
 
 /** Contenido del menú hamburguesa (mobile). */
 export async function MobileMenuLinks() {
-  const user = await loadMenuUser();
+  const [user, trades] = await Promise.all([loadMenuUser(), getMainTrades()]);
   const item = "flex items-center gap-3 px-5 py-3 text-ink no-underline hover:bg-brand-soft";
   const title = "px-5 pt-4 pb-1 text-[.75rem] font-semibold tracking-wide text-muted uppercase";
 
@@ -171,7 +176,7 @@ export async function MobileMenuLinks() {
         </Link>
 
         <div className={title}>Categorías</div>
-        {TRADES.map((t) => (
+        {trades.map((t) => (
           <Link key={t.id} href={`/${t.id}`} className={item}>
             <span aria-hidden="true">{t.icon}</span> {t.label}
           </Link>

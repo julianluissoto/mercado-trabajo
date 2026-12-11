@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import JobForm from "@/components/JobForm";
-import { isTradeId } from "@/lib/catalog";
+import { isValidTrade } from "@/lib/catalog";
 import { getProvincias } from "@/lib/georef";
 import { requireUserId } from "@/lib/session";
 import { storageConfigured } from "@/lib/storage";
+import { getCustomTrades, getMainTrades } from "@/lib/trades";
 
 export const metadata: Metadata = { title: "Pedir presupuesto", robots: { index: false } };
 
@@ -17,9 +18,16 @@ export default function NuevoPedidoPage({ searchParams }: PageProps<"/pedidos/nu
         <Suspense fallback={<div className="h-96 animate-pulse rounded-card bg-page" />}>
           {searchParams.then(async (sp) => {
             await requireUserId("/pedidos/nuevo");
-            const trade = typeof sp.trade === "string" && isTradeId(sp.trade) ? sp.trade : "";
-            const provincias = await getProvincias().catch(() => []);
-            return <JobForm provincias={provincias} defaultTrade={trade} uploadsEnabled={storageConfigured()} />;
+            const [provincias, custom, trades] = await Promise.all([
+              getProvincias().catch(() => []),
+              getCustomTrades().catch(() => []),
+              getMainTrades(),
+            ]);
+            const customTrades = custom.map((t) => t.label);
+            const trade = typeof sp.trade === "string" && isValidTrade(sp.trade) ? sp.trade : "";
+            return (
+              <JobForm provincias={provincias} defaultTrade={trade} trades={trades} customTrades={customTrades} uploadsEnabled={storageConfigured()} />
+            );
           })}
         </Suspense>
       </div>

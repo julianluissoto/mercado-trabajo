@@ -10,10 +10,8 @@ import { useRef, type ReactNode } from "react";
 export default function MobileMenu({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
 
-  const open = () => {
-    ref.current?.showModal();
-    document.body.style.overflow = "hidden";
-  };
+  // El scroll de la página se bloquea por CSS mientras el menú está abierto (body:has(dialog[open]) en globals.css)
+  const open = () => ref.current?.showModal();
   const close = () => ref.current?.close();
 
   return (
@@ -33,14 +31,13 @@ export default function MobileMenu({ children }: { children: ReactNode }) {
       <dialog
         ref={ref}
         aria-label="Menú"
-        onClose={() => (document.body.style.overflow = "")}
         // Clic en el fondo (fuera del panel) o en cualquier link/botón del menú: cerrar.
         onClick={(e) => {
           const target = e.target as HTMLElement;
           if (target === e.currentTarget || target.closest("a")) close();
         }}
         onSubmit={close}
-        className="m-0 h-dvh max-h-none w-[min(85vw,320px)] max-w-none overflow-y-auto bg-card p-0 text-ink shadow-[4px_0_24px_rgba(0,0,0,.25)] backdrop:bg-black/50 open:animate-menu-in"
+        className="m-0 h-dvh max-h-none w-[min(85vw,320px)] max-w-none overflow-y-auto bg-card p-0 text-ink shadow-[4px_0_24px_rgba(0,0,0,.25)] backdrop:bg-black/50 open:animate-menu-in motion-reduce:animate-none"
       >
         <button
           type="button"

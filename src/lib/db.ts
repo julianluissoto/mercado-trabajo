@@ -13,7 +13,7 @@ const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 function getClient(): PrismaClient {
   if (globalForPrisma.prisma) return globalForPrisma.prisma;
   const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) throw new Error("Falta DATABASE_URL en .env.local (ver .env.example)");
+  if (!connectionString) throw new Error("Falta DATABASE_URL en .env (o .env.local) (ver .env.example)");
   const client = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
   globalForPrisma.prisma = client; // también en producción: una instancia por proceso
   return client;

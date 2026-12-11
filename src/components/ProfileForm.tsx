@@ -3,7 +3,7 @@
 import { useActionState, useState, useTransition } from "react";
 import Link from "next/link";
 import { deleteProfile, saveProfile } from "@/app/publicar/actions";
-import { MATRICULA_TRADES, PAYMENT_METHODS, TRADES } from "@/lib/catalog";
+import { canonicalTrade, CUSTOM_TRADE_ICON, isCustomTrade, MATRICULA_TRADES, PAYMENT_METHODS, TRADES, type TradeInfo } from "@/lib/catalog";
 import type { Provincia } from "@/lib/georef";
 import type { FormState, ProfileFormValues } from "@/lib/profile-schema";
 import LocationPicker from "./LocationPicker";
@@ -21,18 +21,26 @@ type Props = {
   initial: ProfileFormInitial;
   isEdit: boolean;
   provincias: Provincia[];
+  /** Rubros oficiales creados por un admin (se suman a los clásicos). */
+  officialTrades: TradeInfo[];
+  /** Oficios creados por otros profesionales (de más a menos usados). */
+  customTrades: string[];
   uploadsEnabled: boolean;
+  /** Si está, un admin edita el perfil de otra persona. */
+  adminProfileId?: string;
 };
 
 const label = "mb-1 block text-[.88rem] font-semibold";
 const hint = "mt-1 text-[.8rem] text-muted";
 const err = "mt-1 text-[.8rem] text-danger";
 
-export default function ProfileForm({ initial, isEdit, provincias, uploadsEnabled }: Props) {
+export default function ProfileForm({ initial, isEdit, provincias, officialTrades, customTrades, uploadsEnabled, adminProfileId }: Props) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(saveProfile, { status: "idle" });
   const [v, setV] = useState(initial);
   const [acceptTerms, setAcceptTerms] = useState(isEdit);
   const [deleting, startDelete] = useTransition();
+  const [newTrade, setNewTrade] = useState("");
+  const [newTradeError, setNewTradeError] = useState("");
   const set = <K extends keyof ProfileFormInitial>(k: K, value: ProfileFormInitial[K]) => setV((s) => ({ ...s, [k]: value }));
   const f: Record<string, string> = state.status === "error" ? (state.fields ?? {}) : {};
 
@@ -44,9 +52,39 @@ export default function ProfileForm({ initial, isEdit, provincias, uploadsEnable
   const hasCert = v.media.some((m) => m.meta.type === "CERTIFICADO");
   const needsMatricula = v.trades.some((t) => (MATRICULA_TRADES as string[]).includes(t));
 
+  const toggleTrade = (id: string) =>
+    set("trades", v.trades.includes(id) ? v.trades.filter((x) => x !== id) : [...v.trades, id]);
+  // Oficios propios: los que ya usan otros profesionales más los elegidos en este perfil
+  const customOptions = [...new Set([...v.trades.filter(isCustomTrade), ...customTrades.slice(0, 30)])];
+  const addTrade = () => {
+    const c = canonicalTrade(newTrade, customOptions, officialTrades);
+    if (!c) return setNewTradeError("Escribí entre 3 y 40 letras (por ejemplo: Maestra/o particular)");
+    if (v.trades.length >= 3 && !v.trades.includes(c)) return setNewTradeError("Ya elegiste 3 oficios: quitá uno para agregar otro");
+    if (!v.trades.includes(c)) set("trades", [...v.trades, c]);
+    setNewTrade("");
+    setNewTradeError("");
+  };
+  const tradeChip = (id: string, text: React.ReactNode) => {
+    const on = v.trades.includes(id);
+    return (
+      <button
+        key={id}
+        type="button"
+        aria-pressed={on}
+        disabled={!on && v.trades.length >= 3}
+        onClick={() => toggleTrade(id)}
+        className={`btn btn-sm ${on ? "btn-primary" : ""} disabled:opacity-50`}
+      >
+        {text}
+        {on && v.trades[0] === id && v.trades.length > 1 && <span className="text-[.7rem] opacity-80">(principal)</span>}
+      </button>
+    );
+  };
+
   return (
     <form action={formAction} className="grid gap-1">
       <input type="hidden" name="payload" value={JSON.stringify(payload)} />
+      {adminProfileId && <input type="hidden" name="profileId" value={adminProfileId} />}
 
       {state.status === "error" && (
         <p role="alert" className="mb-2 rounded-card bg-danger/10 px-3 py-2 text-[.9rem] text-danger">
@@ -72,23 +110,40 @@ export default function ProfileForm({ initial, isEdit, provincias, uploadsEnable
       <Section title="Tu trabajo">
         <span className={label}>Oficios * <span className="font-normal text-muted">(hasta 3; el primero es el principal)</span></span>
         <div className="flex flex-wrap gap-2">
-          {TRADES.map((t) => {
-            const on = v.trades.includes(t.id);
-            return (
-              <button
-                key={t.id}
-                type="button"
-                aria-pressed={on}
-                disabled={!on && v.trades.length >= 3}
-                onClick={() => set("trades", on ? v.trades.filter((x) => x !== t.id) : [...v.trades, t.id])}
-                className={`btn btn-sm ${on ? "btn-primary" : ""} disabled:opacity-50`}
-              >
-                {t.icon} {t.label}
-                {on && v.trades[0] === t.id && v.trades.length > 1 && <span className="text-[.7rem] opacity-80">(principal)</span>}
-              </button>
-            );
-          })}
+          {[...TRADES, ...officialTrades].map((t) => tradeChip(t.id, `${t.icon} ${t.label}`))}
         </div>
+        {customOptions.length > 0 && (
+          <>
+            <p className="mt-3 mb-1 text-[.82rem] font-semibold text-muted">Otros oficios</p>
+            <div className="flex flex-wrap gap-2">{customOptions.map((t) => tradeChip(t, `${CUSTOM_TRADE_ICON} ${t}`))}</div>
+          </>
+        )}
+        <label className={`${label} mt-3`} htmlFor="newTrade">
+          ¿No está tu oficio? <span className="font-normal text-muted">Escribilo y agregalo</span>
+        </label>
+        <div className="flex gap-2">
+          <input
+            id="newTrade"
+            className="field max-w-80"
+            placeholder="Ej.: Maestra/o particular"
+            maxLength={40}
+            value={newTrade}
+            onChange={(e) => {
+              setNewTrade(e.target.value);
+              setNewTradeError("");
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addTrade();
+              }
+            }}
+          />
+          <button type="button" className="btn btn-soft" onClick={addTrade} disabled={!newTrade.trim()}>
+            ＋ Agregar
+          </button>
+        </div>
+        {newTradeError && <p className={err}>{newTradeError}</p>}
         {f.trades && <p className={err}>{f.trades}</p>}
 
         <label className={`${label} mt-3`} htmlFor="description">Descripción de tus servicios *</label>
@@ -257,9 +312,15 @@ export default function ProfileForm({ initial, isEdit, provincias, uploadsEnable
             type="button"
             className="btn btn-ghost btn-sm text-danger"
             disabled={deleting || pending}
-            onClick={() => confirm("¿Dar de baja tu perfil? Se borran tus fotos, referencias y las reseñas recibidas.") && startDelete(() => void deleteProfile())}
+            onClick={() =>
+              confirm(
+                adminProfileId
+                  ? "¿Eliminar este perfil? Se borran sus fotos, referencias y reseñas. No se puede deshacer."
+                  : "¿Dar de baja tu perfil? Se borran tus fotos, referencias y las reseñas recibidas.",
+              ) && startDelete(() => void deleteProfile(adminProfileId))
+            }
           >
-            {deleting ? "Dando de baja…" : "Dar de baja mi perfil"}
+            {deleting ? "Eliminando…" : adminProfileId ? "🗑️ Eliminar perfil" : "Dar de baja mi perfil"}
           </button>
         ) : (
           <span />

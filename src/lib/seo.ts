@@ -1,21 +1,23 @@
-import { isTradeId, tradeOf } from "@/lib/catalog";
+import type { TradeInfo } from "@/lib/catalog";
 import { db } from "@/lib/db";
 import { getLocalidades, getProvincias, type Localidad, type Provincia } from "@/lib/georef";
 import { localidadSlugs, slugify } from "@/lib/slug";
+import { getMainTrades } from "@/lib/trades";
 
 /**
  * Páginas SEO: /[oficio], /[oficio]/[provincia] y /[oficio]/[provincia]/[localidad].
  * Los slugs salen de los nombres de Georef (ver src/lib/slug.ts).
  */
 export type SeoPlace = {
-  trade: ReturnType<typeof tradeOf>;
+  trade: TradeInfo;
   provincia: Provincia | null;
   localidad: Localidad | null;
 };
 
 export async function resolveSeo(oficio: string, provSlug?: string, locSlug?: string): Promise<SeoPlace | null> {
-  if (!isTradeId(oficio)) return null;
-  const trade = tradeOf(oficio);
+  // Clásicos y oficiales (los oficios propios de los profesionales no tienen página SEO)
+  const trade = (await getMainTrades()).find((t) => t.id === oficio);
+  if (!trade) return null;
   if (!provSlug) return { trade, provincia: null, localidad: null };
   const provincia = (await getProvincias()).find((p) => slugify(p.nombre) === provSlug);
   if (!provincia) return null;

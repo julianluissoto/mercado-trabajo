@@ -5,7 +5,7 @@
 import { config } from "dotenv";
 import { createClient } from "@supabase/supabase-js";
 
-config({ path: ".env.local", quiet: true });
+config({ path: [".env.local", ".env"], quiet: true }); // el que exista (como Next.js)
 
 const BUCKET = "media";
 const options = {
@@ -22,7 +22,7 @@ function supabaseUrl() {
 
 async function main() {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!key) throw new Error("Falta SUPABASE_SERVICE_ROLE_KEY en .env.local");
+  if (!key) throw new Error("Falta SUPABASE_SERVICE_ROLE_KEY en .env (o .env.local)");
   const supabase = createClient(supabaseUrl(), key, { auth: { persistSession: false } });
 
   const { data: existing } = await supabase.storage.getBucket(BUCKET);

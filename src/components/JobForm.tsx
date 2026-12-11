@@ -2,13 +2,16 @@
 
 import { useActionState, useState } from "react";
 import { createJob } from "@/app/pedidos/actions";
-import { TRADES } from "@/lib/catalog";
+import { CUSTOM_TRADE_ICON, type TradeInfo } from "@/lib/catalog";
 import type { Provincia } from "@/lib/georef";
 import type { FormState } from "@/lib/profile-schema";
 import LocationPicker from "./LocationPicker";
 import PhotoPicker, { type PickedPhoto } from "./PhotoPicker";
 
-export default function JobForm({ provincias, defaultTrade, uploadsEnabled }: { provincias: Provincia[]; defaultTrade: string; uploadsEnabled: boolean }) {
+/** trades: clásicos + oficiales; customTrades: los escritos por profesionales. */
+type Props = { provincias: Provincia[]; defaultTrade: string; trades: TradeInfo[]; customTrades: string[]; uploadsEnabled: boolean };
+
+export default function JobForm({ provincias, defaultTrade, trades, customTrades, uploadsEnabled }: Props) {
   const [state, action, pending] = useActionState<FormState, FormData>(createJob, { status: "idle" });
   const [photos, setPhotos] = useState<PickedPhoto<null>[]>([]);
   const f = state.status === "error" ? (state.fields ?? {}) : {};
@@ -22,11 +25,20 @@ export default function JobForm({ provincias, defaultTrade, uploadsEnabled }: { 
           <option value="" disabled>
             Elegí el oficio…
           </option>
-          {TRADES.map((t) => (
+          {trades.map((t) => (
             <option key={t.id} value={t.id}>
               {t.icon} {t.label}
             </option>
           ))}
+          {customTrades.length > 0 && (
+            <optgroup label="Otros oficios">
+              {customTrades.map((t) => (
+                <option key={t} value={t}>
+                  {CUSTOM_TRADE_ICON} {t}
+                </option>
+              ))}
+            </optgroup>
+          )}
         </select>
         {err("trade")}
       </label>

@@ -276,3 +276,15 @@ model JobResponse {
   @@unique([requestId, profileId])
   @@index([profileId])
 }
+
+/// Rubro oficial creado por un admin (ej. "maestro" → 📚 Maestro / Maestros).
+/// Se suma a los 8 clásicos fijos de src/lib/catalog.ts: aparece en la grilla de categorías,
+/// los formularios y tiene página SEO. Los perfiles lo guardan por su id en Profile.trades.
+model Trade {
+  id        String   @id // slug en minúscula (CHECK en la migración)
+  label     String // "Maestro"
+  plural    String // "Maestros"
+  icon      String // emoji
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

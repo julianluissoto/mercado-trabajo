@@ -8,18 +8,24 @@ import { FavoriteButton, ShareButton, ViewBeacon } from "@/components/ProfileBut
 import ReviewForm from "@/components/ReviewForm";
 import { ReplyForm, ReportForm } from "@/components/ReviewTools";
 import Stars from "@/components/Stars";
-import { MATRICULA_TRADES, paymentLabel, tradeOf, type TradeId } from "@/lib/catalog";
+import { MATRICULA_TRADES, paymentLabel, type TradeId } from "@/lib/catalog";
+import { getTradeOf } from "@/lib/trades";
 import { db } from "@/lib/db";
 import { hasContacted } from "@/lib/events";
 import { siteUrl } from "@/lib/email";
 import { telHref } from "@/lib/phone";
 import { getProfile, type FullProfile } from "@/lib/profiles";
 import { getSession } from "@/lib/session";
+import { isAdmin } from "@/lib/admin";
+import { ConfirmButton } from "@/components/AdminTools";
+import { deleteProfile } from "@/app/publicar/actions";
+import { adminDeleteReview } from "@/app/admin/actions";
 import { publicUrl, storageConfigured } from "@/lib/storage";
 
 export async function generateMetadata({ params }: PageProps<"/profesional/[id]">): Promise<Metadata> {
   const p = await getProfile((await params).id);
   if (!p) return { title: "Profesional no encontrado", robots: { index: false } };
+  const tradeOf = await getTradeOf();
   const trades = p.trades.map((t) => tradeOf(t).label).join(", ");
   const title = `${p.name} · ${trades} en ${p.localidadNombre}`;
   const description = p.description.slice(0, 160);
@@ -51,11 +57,13 @@ const dateFmt = new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "long"
 const money = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 });
 
 async function Detail({ id, notice }: { id: string; notice: "publicado" | "actualizado" | null }) {
+  const tradeOf = await getTradeOf();
   const [p, session] = await Promise.all([getProfile(id), getSession()]);
   if (!p) notFound();
 
   const userId = session?.user?.id;
   const isOwner = !!userId && userId === p.userId;
+  const admin = isAdmin(session);
   const myReview = userId ? p.reviews.find((r) => r.authorId === userId) : undefined;
   const [isFavorite, contacted] = userId
     ? await Promise.all([
@@ -71,13 +79,29 @@ async function Detail({ id, notice }: { id: string; notice: "publicado" | "actua
 
   return (
     <>
-      <JsonLd p={p} />
+      <JsonLd p={p} tradeLabels={p.trades.map((t) => tradeOf(t).label)} />
       {!isOwner && <ViewBeacon profileId={p.id} />}
       {notice && isOwner && (
         <p role="status" className="mx-auto mt-3 max-w-180 rounded-card bg-success/10 px-4 py-3 text-success">
           {notice === "publicado" ? "🎉 ¡Tu perfil ya está publicado!" : "✓ Guardamos los cambios de tu perfil."}
           {p.verificationStatus === "PENDING" && " Un administrador va a revisar tus certificados."}
         </p>
+      )}
+      {admin && (
+        <div className="mx-auto mt-3 flex max-w-180 flex-wrap items-center justify-between gap-2 rounded-card border border-accent/40 bg-brand-soft px-4 py-2 text-[.9rem]">
+          <span className="font-semibold">🛡️ Admin</span>
+          <span className="flex gap-1.5">
+            <Link href={`/admin/perfil/${p.id}`} className="btn btn-soft btn-sm">
+              ✏️ Editar
+            </Link>
+            <ConfirmButton
+              action={deleteProfile.bind(null, p.id)}
+              confirmText={`¿Eliminar el perfil de ${p.name}? Se borran sus fotos, referencias y reseñas. No se puede deshacer.`}
+            >
+              🗑️ Eliminar perfil
+            </ConfirmButton>
+          </span>
+        </div>
       )}
       <article className="mx-auto mt-3 max-w-180 overflow-hidden rounded-lg bg-white shadow-card">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-4">
@@ -199,7 +223,7 @@ async function Detail({ id, notice }: { id: string; notice: "publicado" | "actua
           </Block>
 
           <Block id="resenas" title="⭐ Calificaciones y comentarios">
-            <Reviews p={p} userId={userId} isOwner={isOwner} />
+            <Reviews p={p} userId={userId} isOwner={isOwner} admin={admin} />
             <div className="mt-3.5 border-t border-line pt-3 text-[.92rem]">
               {isOwner ? (
                 <p className="text-muted">No podés calificar tu propio perfil. Podés responder cada reseña.</p>
@@ -231,7 +255,7 @@ async function Detail({ id, notice }: { id: string; notice: "publicado" | "actua
   );
 }
 
-function Reviews({ p, userId, isOwner }: { p: FullProfile; userId?: string; isOwner: boolean }) {
+function Reviews({ p, userId, isOwner, admin }: { p: FullProfile; userId?: string; isOwner: boolean; admin: boolean }) {
   if (!p.reviews.length) return <span className="text-muted">Todavía no hay reseñas.</span>;
 
   const dist = [5, 4, 3, 2, 1].map((s) => ({ s, n: p.reviews.filter((r) => r.stars === s).length }));
@@ -287,6 +311,11 @@ function Reviews({ p, userId, isOwner }: { p: FullProfile; userId?: string; isOw
           )}
           {isOwner && <ReplyForm reviewId={r.id} current={r.reply} />}
           {userId && r.authorId !== userId && <ReportForm reviewId={r.id} />}
+          {admin && (
+            <ConfirmButton action={adminDeleteReview.bind(null, r.id)} confirmText="¿Borrar esta reseña? Se recalcula la calificación del perfil.">
+              🛡️ Borrar reseña
+            </ConfirmButton>
+          )}
         </div>
       ))}
     </>
@@ -312,7 +341,7 @@ function Block({ id, title, children }: { id?: string; title: string; children: 
 }
 
 /** Datos estructurados (schema.org) para que Google muestre estrellas y zona. */
-function JsonLd({ p }: { p: FullProfile }) {
+function JsonLd({ p, tradeLabels }: { p: FullProfile; tradeLabels: string[] }) {
   const data = {
     "@context": "https://schema.org",
     "@type": "LocalBusiness",
@@ -324,7 +353,7 @@ function JsonLd({ p }: { p: FullProfile }) {
     address: { "@type": "PostalAddress", addressLocality: p.localidadNombre, addressRegion: p.provinciaNombre, addressCountry: "AR" },
     geo: { "@type": "GeoCoordinates", latitude: p.lat, longitude: p.lon },
     areaServed: { "@type": "GeoCircle", geoMidpoint: { "@type": "GeoCoordinates", latitude: p.lat, longitude: p.lon }, geoRadius: p.coverageKm * 1000 },
-    knowsAbout: p.trades.map((t) => tradeOf(t).label),
+    knowsAbout: tradeLabels,
     ...(p.ratingCount
       ? { aggregateRating: { "@type": "AggregateRating", ratingValue: p.ratingAvg.toFixed(1), reviewCount: p.ratingCount, bestRating: 5, worstRating: 1 } }
       : {}),

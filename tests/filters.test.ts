@@ -3,7 +3,7 @@ import { filtersHref, hasPoint, parseFilters } from "@/lib/filters";
 
 describe("parseFilters", () => {
   it("ignora valores inválidos", () => {
-    const f = parseFilters({ trade: "astronauta", provincia: "x", localidad: "1", sort: "random", verified: "si" });
+    const f = parseFilters({ trade: "<script>", provincia: "x", localidad: "1", sort: "random", verified: "si" });
     expect(f).toMatchObject({ trade: "", provincia: "", localidad: "", sort: "rating", verified: false, lat: null });
   });
   it("acepta filtros válidos", () => {

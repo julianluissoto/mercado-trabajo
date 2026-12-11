@@ -1,14 +1,14 @@
 import Image from "next/image";
 import Link from "next/link";
-import { tradeOf } from "@/lib/catalog";
 import { formatKm } from "@/lib/geo";
 import type { ProfileCardData } from "@/lib/profiles";
 import Avatar from "./Avatar";
 import Stars from "./Stars";
 
-export default function ProfileCard({ p }: { p: ProfileCardData }) {
+/** tradeLabel: nombre del oficio principal (lo resuelve ProfileGrid, que conoce los rubros oficiales). */
+export default function ProfileCard({ p, tradeLabel }: { p: ProfileCardData; tradeLabel: string }) {
   const cover = p.media[0]?.url;
-  const [main, ...others] = p.trades;
+  const others = p.trades.slice(1);
   return (
     <Link
       href={`/profesional/${p.id}`}
@@ -22,7 +22,7 @@ export default function ProfileCard({ p }: { p: ProfileCardData }) {
             <Image src={cover} alt="" fill unoptimized={cover.startsWith("data:")} sizes="(max-width: 600px) 100vw, 280px" className="object-cover" />
           )}
           <span className="absolute top-2.5 left-2.5 rounded-[3px] bg-brand px-2 py-0.5 text-[.72rem] font-bold tracking-wide text-white uppercase">
-            {tradeOf(main).label}
+            {tradeLabel}
             {others.length > 0 && ` +${others.length}`}
           </span>
           {p.featured && (

@@ -1,13 +1,11 @@
 import { z } from "zod";
-import { TRADES } from "@/lib/catalog";
+import { isValidTrade } from "@/lib/catalog";
 import { db } from "@/lib/db";
 import { boundingBox, distanceKm, MAX_COVERAGE_KM, type LatLon } from "@/lib/geo";
 
-const tradeIds = TRADES.map((t) => t.id) as [string, ...string[]];
-
 /** Pedido de presupuesto (también hay CHECK en la base). */
 export const jobSchema = z.object({
-  trade: z.enum(tradeIds, { error: "Elegí el oficio" }),
+  trade: z.string({ error: "Elegí el oficio" }).refine(isValidTrade, { error: "Elegí el oficio" }),
   description: z
     .string()
     .trim()

@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import ProfileForm, { type ProfileFormInitial } from "@/components/ProfileForm";
-import { db } from "@/lib/db";
+import ProfileForm from "@/components/ProfileForm";
 import { getProvincias } from "@/lib/georef";
+import { loadEditableProfile, profileFormInitial } from "@/lib/profile-form";
 import { getSession } from "@/lib/session";
 import { storageConfigured } from "@/lib/storage";
+import { getCustomTrades, getOfficialTrades } from "@/lib/trades";
 
 export const metadata: Metadata = { title: "Publicar mi perfil", robots: { index: false } };
 
@@ -27,57 +28,12 @@ async function Form() {
   const userId = session?.user?.id;
   if (!userId) redirect("/ingresar?callbackUrl=/publicar");
 
-  const [profile, provincias] = await Promise.all([
-    db.profile.findUnique({
-      where: { userId },
-      include: { media: { orderBy: { createdAt: "asc" } }, references: { orderBy: { name: "asc" } } },
-    }),
+  const [profile, provincias, customTrades, officialTrades] = await Promise.all([
+    loadEditableProfile({ userId }),
     getProvincias().catch(() => []),
+    getCustomTrades().catch(() => []),
+    getOfficialTrades().catch(() => []),
   ]);
-
-  const initial: ProfileFormInitial = profile
-    ? {
-        name: profile.name,
-        phone: profile.phone.replace(/^\+54 9 /, ""),
-        trades: profile.trades,
-        description: profile.description,
-        provinciaId: profile.provinciaId,
-        localidadId: profile.localidadId,
-        coverageKm: profile.coverageKm,
-        experienceYears: profile.experienceYears == null ? "" : String(profile.experienceYears),
-        urgent24h: profile.urgent24h,
-        schedule: profile.schedule,
-        visitFeeMode: profile.visitFee == null ? "no-informa" : profile.visitFee === 0 ? "sin-cargo" : "monto",
-        visitFeeAmount: profile.visitFee ? String(profile.visitFee) : "",
-        paymentMethods: profile.paymentMethods,
-        media: profile.media.map((m) => ({ key: m.id, id: m.id, preview: m.url, meta: { type: m.type, caption: m.caption } })),
-        references: profile.references.map((r) => ({ name: r.name, phone: r.phone.replace(/^\+54 9 /, "") })),
-        refsConsent: profile.refsConsent,
-        requestVerification: false,
-        verificationStatus: profile.verificationStatus,
-        verificationNote: profile.verificationNote,
-      }
-    : {
-        name: session.user?.name ?? "",
-        phone: "",
-        trades: [],
-        description: "",
-        provinciaId: "",
-        localidadId: "",
-        coverageKm: 15,
-        experienceYears: "",
-        urgent24h: false,
-        schedule: "",
-        visitFeeMode: "no-informa",
-        visitFeeAmount: "",
-        paymentMethods: [],
-        media: [],
-        references: [],
-        refsConsent: false,
-        requestVerification: true,
-        verificationStatus: "NONE",
-        verificationNote: "",
-      };
 
   return (
     <>
@@ -86,7 +42,14 @@ async function Form() {
         <span className="text-[.82rem] text-muted">{session.user?.email}</span>
       </div>
       <div className="p-5 pt-2">
-        <ProfileForm initial={initial} isEdit={!!profile} provincias={provincias} uploadsEnabled={storageConfigured()} />
+        <ProfileForm
+          initial={profileFormInitial(profile, session.user?.name ?? "")}
+          isEdit={!!profile}
+          provincias={provincias}
+          officialTrades={officialTrades}
+          customTrades={customTrades.map((t) => t.label)}
+          uploadsEnabled={storageConfigured()}
+        />
       </div>
     </>
   );

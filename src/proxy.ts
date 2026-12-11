@@ -1,17 +1,18 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { isTradeId } from "@/lib/catalog";
+import { isTradeId, isTradeSlug, RESERVED_SLUGS } from "@/lib/catalog";
+import { isOfficialTradeId } from "@/lib/trade-ids";
 
 /**
  * - Rutas privadas: sin sesión redirige a /ingresar. Las páginas igual validan la sesión en el servidor.
  * - 404 real (no "soft 404") para URLs que no existen: con cacheComponents la página
  *   empieza a enviarse con 200 antes de saber si el recurso existe, así que se filtra acá.
- *   Solo chequeos de formato, sin consultar la base.
+ *   Chequeos de formato; la única consulta es la lista de rubros oficiales (en memoria, src/lib/trade-ids.ts).
  */
 const PRIVATE = new Set(["publicar", "mi-panel", "favoritos", "pedidos", "cuenta", "admin"]);
 const PUBLIC = new Set(["", "ingresar", "profesional", "terminos", "privacidad"]);
 
-export const proxy = auth((req) => {
+export const proxy = auth(async (req) => {
   const { pathname, search } = req.nextUrl;
   const [first = "", second, ...rest] = pathname.split("/").slice(1);
 
@@ -24,7 +25,8 @@ export const proxy = auth((req) => {
   const ok =
     PRIVATE.has(first) ||
     (PUBLIC.has(first) && (first !== "profesional" || (!!second && /^[a-z0-9]{20,32}$/.test(second) && rest.length === 0))) ||
-    (isTradeId(first) && [second, ...rest].filter(Boolean).length <= 2);
+    ([second, ...rest].filter(Boolean).length <= 2 &&
+      (isTradeId(first) || (isTradeSlug(first) && !RESERVED_SLUGS.has(first) && (await isOfficialTradeId(first)))));
   if (!ok) return NextResponse.rewrite(new URL("/_no-existe", req.url), { status: 404 });
 });
 

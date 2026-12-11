@@ -60,7 +60,7 @@ describe("profileSchema", () => {
   });
   it.each([
     ["más de 3 oficios", { trades: ["electricista", "plomero", "gasista", "pintor"] }],
-    ["oficio inexistente", { trades: ["astronauta"] }],
+    ["nombre de oficio de más de 40 caracteres", { trades: ["x".repeat(41)] }],
     ["referencias sin consentimiento", { refsConsent: false }],
     ["sin aceptar términos", { acceptTerms: false }],
     ["monto de visita vacío", { visitFeeAmount: "" }],

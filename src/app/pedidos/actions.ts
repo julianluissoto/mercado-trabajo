@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
-import { tradeOf } from "@/lib/catalog";
+import { getTradeOf, tradeExists } from "@/lib/trades";
 import { db } from "@/lib/db";
 import { notifyUsers, siteUrl } from "@/lib/email";
 import { resolveUbicacion } from "@/lib/georef";
@@ -31,6 +31,10 @@ export async function createJob(_prev: FormState, formData: FormData): Promise<F
   });
   if (!parsed.success) return { status: "error", message: "Revisá los datos del pedido.", fields: fieldErrors(parsed.error) };
   const data = parsed.data;
+  // Oficios propios: solo los que ya usa algún profesional (si no, el pedido no le llega a nadie)
+  if (!(await tradeExists(data.trade))) {
+    return { status: "error", message: "Revisá los datos del pedido.", fields: { trade: "Elegí un oficio de la lista" } };
+  }
 
   const recent = await db.jobRequest.count({
     where: { authorId: userId, createdAt: { gte: new Date(Date.now() - JOB_LIMIT.perHours * 3_600_000) } },
@@ -50,11 +54,12 @@ export async function createJob(_prev: FormState, formData: FormData): Promise<F
   });
 
   const pros = await prosForJob(data.trade, ubic, userId);
+  const tradeLabel = (await getTradeOf())(data.trade).label.toLowerCase();
   notifyUsers(
     pros.map((p) => p.userId),
     (name) => ({
-      subject: `Nuevo pedido de ${tradeOf(data.trade).label.toLowerCase()} en ${ubic.localidadNombre}`,
-      text: `Hola ${name},\n\nAlguien necesita un ${tradeOf(data.trade).label.toLowerCase()} en ${ubic.localidadNombre}:\n\n"${data.description.slice(0, 300)}"\n\nRespondé desde ${siteUrl()}/mi-panel#pedidos`,
+      subject: `Nuevo pedido de ${tradeLabel} en ${ubic.localidadNombre}`,
+      text: `Hola ${name},\n\nAlguien necesita un ${tradeLabel} en ${ubic.localidadNombre}:\n\n"${data.description.slice(0, 300)}"\n\nRespondé desde ${siteUrl()}/mi-panel#pedidos`,
     }),
   );
 

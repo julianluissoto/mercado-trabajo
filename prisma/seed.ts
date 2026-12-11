@@ -9,10 +9,10 @@ import { PrismaClient, MediaType } from "../src/generated/prisma/client";
 import { normalizePhone } from "../src/lib/phone";
 import { ratingScore } from "../src/lib/ranking";
 
-config({ path: ".env.local", quiet: true });
+config({ path: [".env.local", ".env"], quiet: true }); // el que exista (como Next.js)
 
 const url = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
-if (!url) throw new Error("Falta DIRECT_URL / DATABASE_URL en .env.local");
+if (!url) throw new Error("Falta DIRECT_URL / DATABASE_URL en .env (o .env.local)");
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
 
 const SEED_DOMAIN = "example.com";

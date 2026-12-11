@@ -1,14 +1,15 @@
 import type { MetadataRoute } from "next";
-import { cacheLife } from "next/cache";
-import { TRADES } from "@/lib/catalog";
+import { cacheLife, cacheTag } from "next/cache";
 import { db } from "@/lib/db";
 import { siteUrl } from "@/lib/email";
 import { seoPath, seoPlacesWithProfiles, slugsById } from "@/lib/seo";
+import { getMainTrades, OFFICIAL_TRADES_TAG } from "@/lib/trades";
 
 /** Home, páginas por oficio y zona (solo las que tienen perfiles) y cada perfil. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   "use cache";
   cacheLife("hours");
+  cacheTag(OFFICIAL_TRADES_TAG);
   const base = siteUrl();
   const out: MetadataRoute.Sitemap = [{ url: base, changeFrequency: "daily", priority: 1 }];
   try {
@@ -17,7 +18,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       db.profile.findMany({ select: { id: true, updatedAt: true } }),
     ]);
     const slugCache = new Map<string, Map<string, string>>();
-    for (const t of TRADES) {
+    for (const t of await getMainTrades()) {
       out.push({ url: base + seoPath(t.id), changeFrequency: "daily", priority: 0.8 });
       const mine = places.filter((p) => p.trades.includes(t.id));
       const provs = new Map(mine.map((p) => [p.provinciaId, p.provinciaNombre]));

@@ -5,7 +5,7 @@ import Link from "next/link";
 import Avatar from "@/components/Avatar";
 import { JobOwnerButtons } from "@/components/JobTools";
 import Stars from "@/components/Stars";
-import { tradeOf } from "@/lib/catalog";
+import { getTradeOf } from "@/lib/trades";
 import { db } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
 import { publicUrl } from "@/lib/storage";
@@ -35,6 +35,7 @@ export default function PedidosPage({ searchParams }: PageProps<"/pedidos">) {
 }
 
 async function Pedidos({ nuevo }: { nuevo: string }) {
+  const tradeOf = await getTradeOf();
   const userId = await requireUserId("/pedidos");
   const jobs = await db.jobRequest.findMany({
     where: { authorId: userId },
